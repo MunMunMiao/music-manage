@@ -1989,7 +1989,11 @@ mod rendering {
         skill_popover_is_dismissed_and_never_bleeds_over_settings_scrim();
         println!("passed skill_popover_is_dismissed_and_never_bleeds_over_settings_scrim");
 
-        println!("rendering: 19 passed (real offscreen GPU renderer)");
+        println!("running realtime_analyzers_paint_signal_and_dark_scope_pixels");
+        realtime_analyzers_paint_signal_and_dark_scope_pixels();
+        println!("passed realtime_analyzers_paint_signal_and_dark_scope_pixels");
+
+        println!("rendering: 20 passed (real offscreen GPU renderer)");
     }
 
     fn native_image_viewer_backdrop_matches_ts_without_white_root_bleed() {
@@ -2338,5 +2342,102 @@ mod rendering {
                 );
             })
             .unwrap();
+    }
+
+    fn realtime_analyzers_paint_signal_and_dark_scope_pixels() {
+        let mut harness = boot_shell((1280.0, 820.0), ThemePreference::Light);
+        let (peak_tab, spec_tab, scope_tab) = harness.cx.update(|cx| {
+            harness.state.update(cx, |state, cx| {
+                state.set_dock_open(DockZoneId::Right, true, cx);
+                state.set_dock_open(DockZoneId::Bottom, true, cx);
+                let peak =
+                    state.open_plugin_tab("peak-meter", DockZoneId::Right, None, json!({}), cx);
+                let spec = state.open_plugin_tab(
+                    "spectrum",
+                    DockZoneId::Bottom,
+                    None,
+                    json!({"palette": "darkScope", "displayMode": "bars"}),
+                    cx,
+                );
+                let scope = state.open_plugin_tab(
+                    "oscilloscope",
+                    DockZoneId::Left,
+                    None,
+                    json!({"palette": "classic", "viewMode": "xyVector"}),
+                    cx,
+                );
+                state.set_dock_open(DockZoneId::Left, true, cx);
+                (peak, spec, scope)
+            })
+        });
+        harness
+            .cx
+            .update_window(harness.handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.render_frame(cx);
+            })
+            .unwrap();
+        let idle = Capture::take(&mut harness.cx, harness.handle, "analyzers-idle");
+
+        // Inject stereo harmonic signal so all three PlotCanvas views paint live graphics.
+        let tap = harness
+            .cx
+            .update(|cx| harness.state.read(cx).app().transport().audio_tap());
+        let frames = 4096usize;
+        let mut pcm = Vec::with_capacity(frames * 2);
+        for i in 0..frames {
+            let t = i as f32 / 48_000.0;
+            pcm.push(0.82 * (2.0 * std::f32::consts::PI * 1_000.0 * t).sin());
+            pcm.push(0.75 * (2.0 * std::f32::consts::PI * 1_000.0 * t + 0.9).sin());
+        }
+        tap.inject_test_samples(&pcm, 2, 48_000, 1.0, 1, true);
+        harness
+            .cx
+            .update_window(harness.handle, |_, window, cx| {
+                window.refresh();
+                window.render_frame(cx);
+                window.render_frame(cx);
+            })
+            .unwrap();
+        let active = Capture::take(&mut harness.cx, harness.handle, "analyzers-active");
+        idle.maybe_dump_diff(&active, "analyzers-signal");
+
+        let (peak_bounds, spec_bounds, scope_bounds) = harness
+            .cx
+            .update_window(harness.handle, |_, window, _| {
+                (
+                    window
+                        .find(format!("peak-meter-{peak_tab}-canvas"))
+                        .bounds(),
+                    window.find(format!("spectrum-{spec_tab}-canvas")).bounds(),
+                    window
+                        .find(format!("oscilloscope-{scope_tab}-canvas"))
+                        .bounds(),
+                )
+            })
+            .unwrap();
+
+        assert!(
+            active.changed_pixels_in(&idle, peak_bounds) > 50,
+            "peak-meter PlotCanvas must paint visible meter bars on active audio"
+        );
+        assert!(
+            active.changed_pixels_in(&idle, spec_bounds) > 50,
+            "spectrum PlotCanvas must paint visible FFT bars on active audio"
+        );
+        assert!(
+            active.changed_pixels_in(&idle, scope_bounds) > 30,
+            "oscilloscope PlotCanvas must paint visible X-Y vector trace on active audio"
+        );
+
+        // DarkScope spectrum canvas stays deep dark (#08090c) even inside a Light workbench.
+        let dark_bg = active.rgb(
+            active.device(spec_bounds.left() + px(4.)),
+            active.device(spec_bounds.top() + px(4.)),
+        );
+        assert!(
+            dark_bg[0] < 32 && dark_bg[1] < 32 && dark_bg[2] < 36,
+            "DarkScope spectrum background must remain dark inside Light theme; got {dark_bg:?}"
+        );
     }
 }

@@ -8,7 +8,13 @@ mod chat_scroller;
 mod chat_settings;
 #[path = "plugins/cover_viewer.rs"]
 mod cover_viewer;
+#[path = "plugins/oscilloscope.rs"]
+mod oscilloscope;
+#[path = "plugins/peak_meter.rs"]
+mod peak_meter;
 #[path = "plugins/properties.rs"]
 mod properties;
+#[path = "plugins/spectrum.rs"]
+mod spectrum;
 #[path = "plugins/transcode.rs"]
 mod transcode;

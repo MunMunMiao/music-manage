@@ -3,7 +3,7 @@ use crate::test_support::{Boot, boot, boot_state, window_options};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     App, AppContext, Entity, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    PlatformInput, Point, TestAppContext, Window, point, px, size,
+    PlatformInput, Point, ScrollDelta, TestAppContext, Window, point, px, size,
 };
 use mm_core::{DockNode, DockZoneId, DropEdge, Locale, Placement, SplitAxis};
 use std::sync::Arc;
@@ -731,4 +731,89 @@ fn dock_tab_pointer_click_avoids_focus_and_layout_shift_while_tab_focuses(cx: &m
         assert!(window.find(second).visible());
     })
     .unwrap();
+}
+
+#[gpui_kit::test]
+fn empty_bottom_dock_scrolls_and_keeps_launchers_accessible(cx: &mut TestAppContext) {
+    use super::DockZoneView;
+    use crate::ui_tree_audit::assert_no_unexpected_text_overlap;
+
+    let launchers = [
+        "empty-new-cover-viewer",
+        "empty-new-peak-meter",
+        "empty-new-spectrum",
+        "empty-new-oscilloscope",
+        "empty-new-chat",
+        "empty-new-transcode",
+    ];
+    for height in [420., 240., 148.] {
+        let state = boot_state(cx, false, |_| {});
+        state.update(cx, |state, cx| {
+            state.set_dock_open(DockZoneId::Bottom, true, cx);
+            state.set_bottom_height(height, cx);
+        });
+        let (window, _) = cx.update(|cx| {
+            gpui_kit::open_window(window_options(size(px(640.), px(600.))), cx, |_, cx| {
+                cx.new(|cx| DockZoneView::new(state.clone(), DockZoneId::Bottom, false, cx))
+            })
+            .expect("bottom dock window")
+        });
+        cx.update_window(window, |_, window, cx| {
+            window.render_frame(cx);
+            assert_no_unexpected_text_overlap(window, Some("dock-bottom-empty"));
+            let viewport = window.find("dock-bottom-empty").bounds();
+            let contained = |bounds: gpui_kit::Bounds<Pixels>| {
+                bounds.origin.x >= viewport.origin.x
+                    && bounds.origin.y >= viewport.origin.y
+                    && bounds.origin.x + bounds.size.width
+                        <= viewport.origin.x + viewport.size.width
+                    && bounds.origin.y + bounds.size.height
+                        <= viewport.origin.y + viewport.size.height
+            };
+            let mut ordered = launchers
+                .iter()
+                .map(|id| (*id, window.find(*id).bounds()))
+                .collect::<Vec<_>>();
+            ordered.sort_by(|left, right| {
+                left.1
+                    .origin
+                    .y
+                    .as_f32()
+                    .partial_cmp(&right.1.origin.y.as_f32())
+                    .expect("finite launcher bounds")
+            });
+            // At scroll offset zero the topmost launcher must be fully visible; a
+            // vertically centred scrolling column would clip it above the pane.
+            assert!(
+                contained(ordered[0].1),
+                "top launcher {} clipped in a {height}px dock",
+                ordered[0].0
+            );
+            if height >= 420. {
+                // A tall empty dock fits and centres every launcher without scrolling.
+                for (id, bounds) in &ordered {
+                    assert!(contained(*bounds), "{id} clipped in a tall dock");
+                }
+            } else {
+                let (last_id, last_bounds) = *ordered.last().expect("launchers");
+                assert!(
+                    !contained(last_bounds),
+                    "a short dock must overflow instead of squashing {last_id}"
+                );
+                window.scroll(
+                    "dock-bottom-empty",
+                    ScrollDelta::Pixels(point(px(0.), px(-10_000.))),
+                    cx,
+                );
+                window.render_frame(cx);
+                let last_after = window.find(last_id).bounds();
+                assert!(
+                    contained(last_after),
+                    "{last_id} unreachable after scrolling a {height}px dock"
+                );
+                assert_no_unexpected_text_overlap(window, Some("dock-bottom-empty"));
+            }
+        })
+        .unwrap();
+    }
 }

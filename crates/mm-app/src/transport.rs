@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use mm_audio::{AudioPlayer, AudioTrackSource, PlayerQueueItem, PlayerStateSnapshot};
+use mm_audio::{AudioPlayer, AudioTap, AudioTrackSource, PlayerQueueItem, PlayerStateSnapshot};
 use tokio::sync::watch;
 
 /// Transport controls over the process's audio player. Cheap to pass by reference; every
@@ -41,6 +41,11 @@ impl PlayerTransport {
     /// A stream of player states, newest first.
     pub fn subscribe(&self) -> watch::Receiver<PlayerStateSnapshot> {
         self.player.subscribe()
+    }
+
+    /// The real-time PCM tap analyser plugins read (Pre- or Post-fader) without an engine handle.
+    pub fn audio_tap(&self) -> AudioTap {
+        self.player.audio_tap()
     }
 
     pub fn set_queue(&self, items: Vec<PlayerQueueItem>) {

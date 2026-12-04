@@ -7338,6 +7338,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "mm-plugin-oscilloscope"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "mm-audio",
+ "mm-core",
+ "mm-plugin-api",
+ "mm-ui-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mm-plugin-peak-meter"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "mm-audio",
+ "mm-core",
+ "mm-plugin-api",
+ "mm-ui-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mm-plugin-properties"
 version = "0.1.0"
 dependencies = [
@@ -7357,6 +7383,19 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "mm-plugin-spectrum"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "mm-audio",
+ "mm-core",
+ "mm-plugin-api",
+ "mm-ui-kit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -7427,7 +7466,10 @@ dependencies = [
  "mm-plugin-api",
  "mm-plugin-chat",
  "mm-plugin-cover-viewer",
+ "mm-plugin-oscilloscope",
+ "mm-plugin-peak-meter",
  "mm-plugin-properties",
+ "mm-plugin-spectrum",
  "mm-plugin-transcode",
  "mm-secrets",
  "mm-ui-kit",

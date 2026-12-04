@@ -36,7 +36,10 @@ use mm_core::{
 };
 use mm_db::NewTrack;
 use mm_plugin_chat::test_support::ChatView;
+use mm_plugin_oscilloscope::test_support::OscilloscopeView;
+use mm_plugin_peak_meter::test_support::PeakMeterView;
 use mm_plugin_properties::SingleView;
+use mm_plugin_spectrum::test_support::SpectrumView;
 use mm_plugin_transcode::TranscodeView;
 use mm_ui::layout::UnifiedFooter;
 use mm_ui::settings::SettingsDialogView;
@@ -54,6 +57,7 @@ enum Scene {
     TrackProperties,
     Transcode,
     AiChat,
+    RealtimeAnalyzers,
 }
 
 impl Scene {
@@ -65,8 +69,9 @@ impl Scene {
             "properties" | "track-properties" => Ok(Self::TrackProperties),
             "transcode" => Ok(Self::Transcode),
             "chat" | "ai-chat" => Ok(Self::AiChat),
+            "analyzers" | "realtime-analyzers" => Ok(Self::RealtimeAnalyzers),
             other => Err(format!(
-                "unknown scene {other:?}; expected one of: shell, settings, player-footer, track-properties, transcode, ai-chat"
+                "unknown scene {other:?}; expected one of: shell, settings, player-footer, track-properties, transcode, ai-chat, realtime-analyzers"
             )),
         }
     }
@@ -79,6 +84,7 @@ impl Scene {
             Self::TrackProperties => "track-properties",
             Self::Transcode => "transcode",
             Self::AiChat => "ai-chat",
+            Self::RealtimeAnalyzers => "realtime-analyzers",
         }
     }
 
@@ -90,6 +96,7 @@ impl Scene {
             Self::TrackProperties => (860.0, 760.0),
             Self::Transcode => (900.0, 720.0),
             Self::AiChat => (680.0, 820.0),
+            Self::RealtimeAnalyzers => (1120.0, 520.0),
         }
     }
 }
@@ -140,6 +147,7 @@ impl CliArgs {
                         Scene::TrackProperties,
                         Scene::Transcode,
                         Scene::AiChat,
+                        Scene::RealtimeAnalyzers,
                     ] {
                         println!("{}", s.as_str());
                     }
@@ -220,7 +228,7 @@ fn print_help() {
          USAGE:\n  \
            cargo run -p mm-ui --example playground --features devtools,test-support -- [OPTIONS]\n\n\
          OPTIONS:\n  \
-           --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat\n  \
+           --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat | realtime-analyzers\n  \
            --settings-tab <tab> Settings: general | playback | about | providers | skills | mcp (default: providers)\n  \
            --theme <mode>      Theme: dark | light (default: dark)\n  \
            --locale <code>     Locale: en-US | zh-Hans | zh-Hant-HK | zh-Hant-TW | ja | ko | ar | es | fr | ru\n  \
@@ -861,7 +869,11 @@ fn build_workbench_state(
             Scene::Settings => {
                 state.open_settings(cli.settings_tab, cx);
             }
-            Scene::PlayerFooter | Scene::TrackProperties | Scene::Transcode | Scene::AiChat => {}
+            Scene::PlayerFooter
+            | Scene::TrackProperties
+            | Scene::Transcode
+            | Scene::AiChat
+            | Scene::RealtimeAnalyzers => {}
         }
     });
 
@@ -1021,6 +1033,94 @@ fn mount_scene_root(
                 None,
             )
         }
+        Scene::RealtimeAnalyzers => {
+            let (peak_tab, spec_tab, scope_tab) = state.update(cx, |state, cx| {
+                let peak = state.open_plugin_tab(
+                    "peak-meter",
+                    DockZoneId::Right,
+                    None,
+                    serde_json::json!({}),
+                    cx,
+                );
+                let spec = state.open_plugin_tab(
+                    "spectrum",
+                    DockZoneId::Bottom,
+                    None,
+                    serde_json::json!({"palette": "classic"}),
+                    cx,
+                );
+                let scope = state.open_plugin_tab(
+                    "oscilloscope",
+                    DockZoneId::Bottom,
+                    None,
+                    serde_json::json!({"palette": "darkScope", "viewMode": "xyVector"}),
+                    cx,
+                );
+                (peak, spec, scope)
+            });
+            let tap = state.read(cx).app().transport().audio_tap();
+            let frames = 4096usize;
+            let mut pcm = Vec::with_capacity(frames * 2);
+            for i in 0..frames {
+                let t = i as f32 / 48_000.0;
+                let left = 0.65 * (2.0 * std::f32::consts::PI * 440.0 * t).sin()
+                    + 0.25 * (2.0 * std::f32::consts::PI * 1_760.0 * t).sin();
+                let right = 0.60 * (2.0 * std::f32::consts::PI * 440.0 * t + 0.55).sin()
+                    + 0.25 * (2.0 * std::f32::consts::PI * 3_520.0 * t).sin();
+                pcm.push(left);
+                pcm.push(right);
+            }
+            tap.inject_test_samples(&pcm, 2, 48_000, 1.0, 1, true);
+            let peak = create_plugin_pane(&state, peak_tab, window, cx)
+                .downcast::<PeakMeterView>()
+                .expect("peak-meter pane");
+            let spec = create_plugin_pane(&state, spec_tab, window, cx)
+                .downcast::<SpectrumView>()
+                .expect("spectrum pane");
+            let scope = create_plugin_pane(&state, scope_tab, window, cx)
+                .downcast::<OscilloscopeView>()
+                .expect("oscilloscope pane");
+            peak.update(cx, |v, cx| {
+                let _ = v.step_for_test(0.016, cx);
+            });
+            spec.update(cx, |v, cx| {
+                let _ = v.step_for_test(0.016, cx);
+            });
+            scope.update(cx, |v, cx| {
+                let _ = v.step_for_test(cx);
+            });
+            let body = cx.new(|_| AnalyzersGrid { peak, spec, scope });
+            (
+                cx.new(|_| SceneFrame {
+                    state,
+                    title: "Music Manage · Real-Time Audio Analyzers Scene".into(),
+                    subtitle,
+                    body: body.into(),
+                    padded: false,
+                })
+                .into(),
+                None,
+            )
+        }
+    }
+}
+
+struct AnalyzersGrid {
+    peak: Entity<PeakMeterView>,
+    spec: Entity<SpectrumView>,
+    scope: Entity<OscilloscopeView>,
+}
+
+impl Render for AnalyzersGrid {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_row()
+            .gap(px(1.))
+            .child(div().w(px(220.)).h_full().child(self.peak.clone()))
+            .child(div().flex_1().h_full().child(self.spec.clone()))
+            .child(div().flex_1().h_full().child(self.scope.clone()))
     }
 }
 

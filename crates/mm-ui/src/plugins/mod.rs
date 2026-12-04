@@ -34,6 +34,9 @@ pub(crate) fn builtin_plugins() -> Vec<Rc<dyn Plugin>> {
         mm_plugin_transcode::plugin(),
         mm_plugin_properties::plugin(),
         mm_plugin_cover_viewer::plugin(),
+        mm_plugin_peak_meter::plugin(),
+        mm_plugin_spectrum::plugin(),
+        mm_plugin_oscilloscope::plugin(),
     ]
 }
 

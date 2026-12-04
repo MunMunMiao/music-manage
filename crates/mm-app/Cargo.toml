@@ -10,7 +10,7 @@ description = "Application services."
 # Makes `AppService`'s engine handles (`db()`, `repo()`, `persistence()`, `audio_player()`, …)
 # public so tests and fixtures can seed and inspect the engines. Production callers use the
 # narrow `AppService` methods instead.
-test-support = []
+test-support = ["mm-audio/test-support"]
 
 [dependencies]
 mm-core.workspace = true

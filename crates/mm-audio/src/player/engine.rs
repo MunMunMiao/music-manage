@@ -412,7 +412,10 @@ impl OutputEngine {
         } else if device_open_forced_failure() {
             Some("Default audio device unavailable (forced failure)".to_owned())
         } else {
-            match open_default_cpal_stream(&self.shared.stream_callbacks) {
+            match open_default_cpal_stream(
+                &self.shared.stream_callbacks,
+                Some(&self.shared.tap_hub),
+            ) {
                 Ok((port, format, stream)) => {
                     self.shared.stream_suspended.store(true, Ordering::Release);
                     self.backend = Some(Backend::new(
@@ -433,6 +436,7 @@ impl OutputEngine {
         self.backend = Some(Backend::headless(
             Arc::clone(&self.shared.stream_callbacks),
             device_error,
+            Some(&self.shared.tap_hub),
         ));
     }
 

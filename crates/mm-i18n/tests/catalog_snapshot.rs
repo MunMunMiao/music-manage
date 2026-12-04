@@ -30,12 +30,15 @@ fn merged_english_catalog_area_counts_snapshot() {
     inspector: 76
     library: 125
     mcp: 86
+    oscilloscope: 37
+    peakMeter: 38
     player: 24
     properties: 83
     providers: 77
     settings: 99
     shell: 98
     skills: 44
+    spectrum: 44
     transcode: 47
     ");
 }

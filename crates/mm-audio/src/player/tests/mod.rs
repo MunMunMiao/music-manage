@@ -224,7 +224,7 @@ impl Iterator for TestDevice {
 /// An engine with no output thread and no device: tests drive it, and pull its output through
 /// the returned [`TestDevice`].
 fn manual_engine(player: &AudioPlayer) -> (OutputEngine, TestDevice) {
-    let (rings, rt) = rt_output();
+    let (rings, rt) = rt_output(Some(&player.shared.tap_hub));
     let feeds = InlineFeeds::default();
     let mut engine = OutputEngine::new(Arc::clone(&player.shared), true);
     engine.feed_mode = FeedMode::Inline(feeds.clone());

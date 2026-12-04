@@ -965,9 +965,20 @@ fn removed_menu_actions_are_gone(cx: &mut TestAppContext) {
                 .iter()
                 .map(|action| action.plugin.as_str())
                 .collect::<Vec<_>>(),
-            ["cover-viewer", "chat", "transcode"]
+            [
+                "cover-viewer",
+                "peak-meter",
+                "spectrum",
+                "oscilloscope",
+                "chat",
+                "transcode",
+            ]
         );
-        commands[1].clone()
+        commands
+            .into_iter()
+            .find(|action| action.plugin == "chat")
+            .expect("chat menu action")
+            .clone()
     });
     let ids = seed_tracks(&state, cx);
     let right_tabs = cx.read(|cx| state.read(cx).root_tab_ids(DockZoneId::Right).len());

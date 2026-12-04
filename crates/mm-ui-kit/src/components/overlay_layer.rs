@@ -6,7 +6,7 @@ use gpui_kit::{
     InspectorElementId, LayoutId, Pixels, WeakEntity, Window, WindowId,
 };
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
 
 type Dismisser = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -19,6 +19,7 @@ pub(crate) struct OverlayLayerRegistry {
     active_modals: HashMap<WindowId, Vec<Weak<()>>>,
     background_dismissers: HashMap<WindowId, Vec<(Weak<()>, Dismisser)>>,
     background_popup_menus: HashMap<WindowId, Vec<WeakEntity<PopupMenu>>>,
+    open_dropdown_menus: HashMap<WindowId, HashSet<ElementId>>,
     modal_render_depth: Cell<usize>,
 }
 
@@ -90,6 +91,29 @@ impl OverlayLayerRegistry {
         menus.push(menu);
     }
 
+    pub(crate) fn set_dropdown_menu_open(window: &Window, id: ElementId, open: bool, cx: &mut App) {
+        Self::ensure(cx);
+        let entry = cx
+            .global_mut::<Self>()
+            .open_dropdown_menus
+            .entry(window.window_handle().window_id())
+            .or_default();
+        if open {
+            entry.insert(id);
+        } else {
+            entry.remove(&id);
+        }
+    }
+
+    pub(crate) fn has_open_dropdown_menu(window: &Window, cx: &App) -> bool {
+        cx.try_global::<Self>()
+            .and_then(|r| {
+                r.open_dropdown_menus
+                    .get(&window.window_handle().window_id())
+            })
+            .is_some_and(|open| !open.is_empty())
+    }
+
     pub(crate) fn dismiss_background_overlays(window: &mut Window, cx: &mut App) {
         Self::ensure(cx);
         let id = window.window_handle().window_id();
@@ -114,6 +138,7 @@ impl OverlayLayerRegistry {
             .background_popup_menus
             .remove(&id)
             .unwrap_or_default();
+        registry.open_dropdown_menus.remove(&id);
         // A modal can open while its originating view is still borrowed.
         window.defer(cx, move |window, cx| {
             for (_, dismiss) in callbacks {

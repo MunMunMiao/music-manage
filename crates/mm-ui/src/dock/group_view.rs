@@ -790,78 +790,93 @@ fn empty_dock(
 ) -> impl IntoElement {
     div()
         .id(zone_id(zone, "empty"))
+        .test_support()
         .size_full()
-        .flex()
-        .items_center()
-        .justify_center()
+        .overflow_y_scroll()
         .p_4()
         .child(
+            // The wrapper is at least the pane height, so a short list centres inside it.
+            // Once the launchers outgrow the pane the wrapper grows with them and the
+            // scroll container starts at the top instead of clipping the first button.
             div()
                 .flex()
                 .flex_col()
-                .gap(metrics::SPACE_4)
+                .items_center()
+                .justify_center()
+                .min_h(relative(1.0))
                 .w_full()
-                .max_w(EMPTY_HINT_MAX_W)
                 .child(
                     div()
-                        .px(metrics::SPACE_12)
-                        .pb(metrics::SPACE_4)
-                        .text_size(metrics::FONT_SIZE_SM)
-                        .text_color(theme.fg_3)
-                        .text_start(cx)
-                        .child(state.read(cx).t("shell.dock.emptyHint")),
-                )
-                .children(
-                    PluginRegistry::global(cx)
-                        .new_tab_entries()
-                        .into_iter()
-                        .filter_map(|(plugin, command)| {
-                            let manifest = PluginRegistry::global(cx).get(plugin)?.manifest();
-                            let state = state.clone();
-                            let label = state.read(cx).t(manifest.name_key);
-                            Some(
-                                MonoButton::new(format!("empty-new-{plugin}"), label.clone())
-                                    .variant(MonoButtonVariant::Ghost)
-                                    .size(MonoButtonSize::Md)
-                                    .custom_content()
-                                    .on_press(move |_, cx| {
-                                        state.update(cx, |state, cx| {
-                                            state.run_plugin_command_in_dock(
-                                                plugin, command, zone, cx,
-                                            )
-                                        });
-                                    })
-                                    .build_base(theme)
-                                    .w_full()
-                                    .h(EMPTY_TOOL_BUTTON_H)
-                                    .px(metrics::SPACE_12)
-                                    .rounded(px(theme.radius_md))
-                                    .flex_row_dir(cx)
-                                    .items_center()
-                                    .justify_start()
-                                    .gap(metrics::SPACE_10)
-                                    .text_size(metrics::FONT_SIZE_MD)
-                                    .font_weight(gpui_kit::FontWeight::NORMAL)
-                                    .child(
-                                        Icon::new(manifest.icon)
-                                            .size(metrics::ICON_SIZE_LG)
-                                            .flex_shrink_0(),
+                        .flex()
+                        .flex_col()
+                        .flex_shrink_0()
+                        .gap(metrics::SPACE_4)
+                        .w_full()
+                        .max_w(EMPTY_HINT_MAX_W)
+                        .child(
+                            div()
+                                .px(metrics::SPACE_12)
+                                .pb(metrics::SPACE_4)
+                                .text_size(metrics::FONT_SIZE_SM)
+                                .text_color(theme.fg_3)
+                                .text_start(cx)
+                                .child(state.read(cx).t("shell.dock.emptyHint")),
+                        )
+                        .children(
+                            PluginRegistry::global(cx)
+                                .new_tab_entries()
+                                .into_iter()
+                                .filter_map(|(plugin, command)| {
+                                    let manifest =
+                                        PluginRegistry::global(cx).get(plugin)?.manifest();
+                                    let state = state.clone();
+                                    let label = state.read(cx).t(manifest.name_key);
+                                    Some(
+                                        MonoButton::new(
+                                            format!("empty-new-{plugin}"),
+                                            label.clone(),
+                                        )
+                                        .variant(MonoButtonVariant::Ghost)
+                                        .size(MonoButtonSize::Md)
+                                        .custom_content()
+                                        .on_press(move |_, cx| {
+                                            state.update(cx, |state, cx| {
+                                                state.run_plugin_command_in_dock(
+                                                    plugin, command, zone, cx,
+                                                )
+                                            });
+                                        })
+                                        .build_base(theme)
+                                        .w_full()
+                                        .h(EMPTY_TOOL_BUTTON_H)
+                                        .px(metrics::SPACE_12)
+                                        .rounded(px(theme.radius_md))
+                                        .flex_row_dir(cx)
+                                        .items_center()
+                                        .justify_start()
+                                        .gap(metrics::SPACE_10)
+                                        .text_size(metrics::FONT_SIZE_MD)
+                                        .font_weight(gpui_kit::FontWeight::NORMAL)
+                                        .child(
+                                            Icon::new(manifest.icon)
+                                                .size(metrics::ICON_SIZE_LG)
+                                                .flex_shrink_0(),
+                                        )
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .overflow_hidden()
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .text_start(cx)
+                                                .test_text(label.clone())
+                                                .child(label),
+                                        ),
                                     )
-                                    .child(
-                                        div()
-                                            .min_w_0()
-                                            .overflow_hidden()
-                                            .whitespace_nowrap()
-                                            .text_ellipsis()
-                                            .text_start(cx)
-                                            .test_text(label.clone())
-                                            .child(label),
-                                    ),
-                            )
-                        }),
+                                }),
+                        ),
                 ),
         )
-        .test_support()
 }
 
 fn bottom_popout_menu(

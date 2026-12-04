@@ -1,5 +1,7 @@
 //! Monochrome Pro semantic colors for the native desktop workspace.
 
+use serde::{Deserialize, Serialize};
+
 use crate::ids::ThemePreference;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -75,6 +77,55 @@ const VIEWER_SURFACE: RgbaColor = rgb(0x12, 0x12, 0x16);
 const VIEWER_CONTROL_HOVER: RgbaColor = rgb(0x26, 0x27, 0x30);
 const VIEWER_CONTROL_ACTIVE: RgbaColor = rgb(0x34, 0x35, 0x42);
 
+/// User-selectable color palette for real-time audio analysis plugins.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum MeterPaletteChoice {
+    #[default]
+    Monochrome,
+    Classic,
+    DarkScope,
+}
+
+/// Semantic color tokens for real-time audio meters, spectrum analyzers, and oscilloscopes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MeterPaletteTokens {
+    pub bg: RgbaColor,
+    pub track: RgbaColor,
+    pub grid: RgbaColor,
+    pub axis: RgbaColor,
+    pub label: RgbaColor,
+    pub level_low: RgbaColor,
+    pub level_mid: RgbaColor,
+    pub level_warn: RgbaColor,
+    pub level_clip: RgbaColor,
+    pub rms_marker: RgbaColor,
+    pub peak_cap: RgbaColor,
+    pub series: [RgbaColor; 6],
+}
+
+const METER_DARK_SCOPE: MeterPaletteTokens = MeterPaletteTokens {
+    bg: VIEWER_BACKDROP,
+    track: rgba(255, 255, 255, 0.08),
+    grid: rgba(255, 255, 255, 0.09),
+    axis: rgba(255, 255, 255, 0.18),
+    label: rgb(0x8a, 0x8f, 0x98),
+    level_low: rgb(0x22, 0xc5, 0x5e),
+    level_mid: rgb(0x38, 0xbd, 0xf8),
+    level_warn: rgb(0xf5, 0x9e, 0x0b),
+    level_clip: rgb(0xef, 0x44, 0x44),
+    rms_marker: rgba(255, 255, 255, 0.90),
+    peak_cap: WHITE,
+    series: [
+        rgb(0x38, 0xbd, 0xf8),
+        rgb(0x22, 0xc5, 0x5e),
+        rgb(0xf5, 0x9e, 0x0b),
+        rgb(0xa7, 0x8b, 0xfa),
+        rgb(0xf4, 0x72, 0xb6),
+        rgb(0x2d, 0xd4, 0xbf),
+    ],
+};
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ThemeTokens {
     pub bg: RgbaColor,
@@ -141,6 +192,10 @@ pub struct ThemeTokens {
     pub viewer_control_active: RgbaColor,
     pub viewer_fg: RgbaColor,
     pub viewer_shadow: RgbaColor,
+    /// Real-time audio analysis palettes: Monochrome, Classic green/amber/red, and Dark Scope.
+    pub meter_mono: MeterPaletteTokens,
+    pub meter_classic: MeterPaletteTokens,
+    pub meter_dark_scope: MeterPaletteTokens,
 }
 
 impl ThemeTokens {
@@ -199,6 +254,49 @@ impl ThemeTokens {
             viewer_control_active: VIEWER_CONTROL_ACTIVE,
             viewer_fg: WHITE,
             viewer_shadow: BLACK,
+            meter_mono: MeterPaletteTokens {
+                bg: rgb(0xff, 0xff, 0xff),
+                track: rgba(0, 0, 0, 0.07),
+                grid: rgba(0, 0, 0, 0.08),
+                axis: rgba(0, 0, 0, 0.16),
+                label: rgb(0x5c, 0x5c, 0x5c),
+                level_low: rgb(0x76, 0x76, 0x76),
+                level_mid: rgb(0x19, 0x19, 0x19),
+                level_warn: rgb(0xb8, 0x74, 0x00),
+                level_clip: rgb(0xc9, 0x3b, 0x3b),
+                rms_marker: rgba(255, 255, 255, 0.85),
+                peak_cap: rgb(0x10, 0x10, 0x10),
+                series: [
+                    rgb(0x10, 0x10, 0x10),
+                    rgb(0x6b, 0x6b, 0x6b),
+                    rgb(0x3a, 0x3a, 0x3a),
+                    rgb(0x88, 0x88, 0x88),
+                    rgb(0x52, 0x52, 0x52),
+                    rgb(0xa3, 0xa3, 0xa3),
+                ],
+            },
+            meter_classic: MeterPaletteTokens {
+                bg: rgb(0xff, 0xff, 0xff),
+                track: rgba(0, 0, 0, 0.07),
+                grid: rgba(0, 0, 0, 0.08),
+                axis: rgba(0, 0, 0, 0.16),
+                label: rgb(0x5c, 0x5c, 0x5c),
+                level_low: rgb(0x16, 0x65, 0x34),
+                level_mid: rgb(0x15, 0x80, 0x3d),
+                level_warn: rgb(0xb8, 0x74, 0x00),
+                level_clip: rgb(0xc9, 0x3b, 0x3b),
+                rms_marker: rgba(255, 255, 255, 0.85),
+                peak_cap: rgb(0x10, 0x10, 0x10),
+                series: [
+                    rgb(0x16, 0x65, 0x34),
+                    rgb(0x6d, 0x28, 0xd9),
+                    rgb(0x25, 0x63, 0xeb),
+                    rgb(0xb8, 0x74, 0x00),
+                    rgb(0x0f, 0x76, 0x6e),
+                    rgb(0xbe, 0x18, 0x5d),
+                ],
+            },
+            meter_dark_scope: METER_DARK_SCOPE,
         }
     }
 
@@ -257,6 +355,49 @@ impl ThemeTokens {
             viewer_control_active: VIEWER_CONTROL_ACTIVE,
             viewer_fg: WHITE,
             viewer_shadow: BLACK,
+            meter_mono: MeterPaletteTokens {
+                bg: rgb(0x19, 0x19, 0x19),
+                track: rgba(255, 255, 255, 0.075),
+                grid: rgba(255, 255, 255, 0.08),
+                axis: rgba(255, 255, 255, 0.16),
+                label: rgb(0xa3, 0xa3, 0xa3),
+                level_low: rgb(0x88, 0x88, 0x88),
+                level_mid: rgb(0xf2, 0xf2, 0xf2),
+                level_warn: rgb(0xed, 0xa2, 0x09),
+                level_clip: rgb(0xeb, 0x7a, 0x7a),
+                rms_marker: rgba(255, 255, 255, 0.88),
+                peak_cap: rgb(0xf2, 0xf2, 0xf2),
+                series: [
+                    rgb(0xf2, 0xf2, 0xf2),
+                    rgb(0x94, 0x94, 0x94),
+                    rgb(0xc8, 0xc8, 0xc8),
+                    rgb(0x70, 0x70, 0x70),
+                    rgb(0xae, 0xae, 0xae),
+                    rgb(0x5c, 0x5c, 0x5c),
+                ],
+            },
+            meter_classic: MeterPaletteTokens {
+                bg: rgb(0x19, 0x19, 0x19),
+                track: rgba(255, 255, 255, 0.075),
+                grid: rgba(255, 255, 255, 0.08),
+                axis: rgba(255, 255, 255, 0.16),
+                label: rgb(0xa3, 0xa3, 0xa3),
+                level_low: rgb(0x22, 0xc5, 0x5e),
+                level_mid: rgb(0x4a, 0xde, 0x80),
+                level_warn: rgb(0xed, 0xa2, 0x09),
+                level_clip: rgb(0xeb, 0x7a, 0x7a),
+                rms_marker: rgba(255, 255, 255, 0.88),
+                peak_cap: rgb(0xf2, 0xf2, 0xf2),
+                series: [
+                    rgb(0x4a, 0xde, 0x80),
+                    rgb(0xc0, 0x84, 0xfc),
+                    rgb(0x60, 0xa5, 0xfa),
+                    rgb(0xed, 0xa2, 0x09),
+                    rgb(0x2d, 0xd4, 0xbf),
+                    rgb(0xf4, 0x72, 0xb6),
+                ],
+            },
+            meter_dark_scope: METER_DARK_SCOPE,
         }
     }
 
@@ -271,6 +412,15 @@ impl ThemeTokens {
                     Self::light()
                 }
             }
+        }
+    }
+
+    /// Real-time audio analysis palette for `choice`.
+    pub const fn meter_palette(&self, choice: MeterPaletteChoice) -> MeterPaletteTokens {
+        match choice {
+            MeterPaletteChoice::Monochrome => self.meter_mono,
+            MeterPaletteChoice::Classic => self.meter_classic,
+            MeterPaletteChoice::DarkScope => self.meter_dark_scope,
         }
     }
 
@@ -787,5 +937,33 @@ mod tests {
             (crate::TABS_BAR_HEIGHT as f32 - CONTROL_H_TAB) / 2.0,
             SPACE_4
         );
+    }
+
+    #[test]
+    fn meter_palette_tokens_match_theme_and_keep_dark_scope_constant() {
+        let light = ThemeTokens::light();
+        let dark = ThemeTokens::dark();
+        assert_ne!(
+            light.meter_palette(MeterPaletteChoice::Monochrome).bg,
+            dark.meter_palette(MeterPaletteChoice::Monochrome).bg
+        );
+        assert_ne!(
+            light.meter_palette(MeterPaletteChoice::Classic).bg,
+            dark.meter_palette(MeterPaletteChoice::Classic).bg
+        );
+        assert_eq!(
+            light.meter_palette(MeterPaletteChoice::DarkScope),
+            dark.meter_palette(MeterPaletteChoice::DarkScope)
+        );
+        assert_eq!(
+            light.meter_palette(MeterPaletteChoice::DarkScope).bg,
+            light.viewer_backdrop
+        );
+        assert_eq!(
+            serde_json::to_string(&MeterPaletteChoice::DarkScope).unwrap(),
+            "\"darkScope\""
+        );
+        let parsed: MeterPaletteChoice = serde_json::from_str("\"classic\"").unwrap();
+        assert_eq!(parsed, MeterPaletteChoice::Classic);
     }
 }

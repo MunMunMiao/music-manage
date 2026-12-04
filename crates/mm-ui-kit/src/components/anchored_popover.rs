@@ -652,7 +652,10 @@ impl RenderOnce for AnchoredPopover {
                             if let Some(extra) = &on_key_down {
                                 extra(event, window, cx);
                             }
-                            if close_on_escape && event.keystroke.key == "escape" {
+                            if close_on_escape
+                                && event.keystroke.key == "escape"
+                                && !OverlayLayerRegistry::has_open_dropdown_menu(window, cx)
+                            {
                                 escape_dismiss(true, window, cx);
                                 cx.stop_propagation();
                             }
@@ -672,7 +675,9 @@ impl RenderOnce for AnchoredPopover {
                         .when(close_on_outside, |this| {
                             let outside_trigger_cell = Rc::clone(&outside_trigger_cell);
                             this.on_mouse_down_out(move |event, window, cx| {
-                                if (ignore_anchor_outside_press && anchor.contains(&event.position))
+                                if OverlayLayerRegistry::has_open_dropdown_menu(window, cx)
+                                    || (ignore_anchor_outside_press
+                                        && anchor.contains(&event.position))
                                     || outside_trigger_cell
                                         .get()
                                         .is_some_and(|bounds| bounds.contains(&event.position))

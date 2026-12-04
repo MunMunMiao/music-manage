@@ -28,6 +28,7 @@ use tokio::sync::watch;
 
 use crate::cache::PlaybackCache;
 use crate::dsp::{DspError, EqBand, EqPlan, ReplayGainSettings};
+use crate::tap::{AudioTap, AudioTapHub};
 
 mod bench;
 mod engine;
@@ -272,6 +273,8 @@ struct Shared {
     pause_suspend_grace_ns: AtomicU64,
     stream_suspended: AtomicBool,
     stream_callbacks: Arc<AtomicU64>,
+    /// Shared with the render callback: the real-time PCM tap for analyser plugins.
+    tap_hub: Arc<AudioTapHub>,
     #[cfg(test)]
     output_loop_wakes: AtomicU64,
 }
@@ -387,6 +390,7 @@ impl AudioPlayer {
             pause_suspend_grace_ns: AtomicU64::new(DEFAULT_PAUSE_SUSPEND_GRACE.as_nanos() as u64),
             stream_suspended: AtomicBool::new(true),
             stream_callbacks: Arc::new(AtomicU64::new(0)),
+            tap_hub: Arc::new(AudioTapHub::new()),
             #[cfg(test)]
             output_loop_wakes: AtomicU64::new(0),
         });
@@ -450,6 +454,12 @@ impl AudioPlayer {
         self.shared.eq_state.publish(Arc::from(bands.as_slice()));
         let _ = self.shared.cmd_tx.send(Cmd::EqChanged);
         Ok(())
+    }
+
+    /// The real-time PCM tap analyser plugins read. Cheap to clone; the callback does no work
+    /// while no [`AudioTapLease`](crate::AudioTapLease) is mounted.
+    pub fn audio_tap(&self) -> AudioTap {
+        AudioTap::new(Arc::clone(&self.shared.tap_hub))
     }
 
     pub fn telemetry(&self) -> AudioTelemetrySnapshot {

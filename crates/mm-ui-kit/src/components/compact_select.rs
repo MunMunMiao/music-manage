@@ -5,13 +5,16 @@
 //! truncate. Picking a row calls `on_select` with its value; an empty option list disables
 //! the trigger.
 
+use super::overlay_layer::OverlayLayerRegistry;
 use crate::theme::MonoTheme;
 use crate::theme::metrics;
-use gpui_kit::base::{Disableable as _, LogicalStyledExt as _, TestSupportExt, TestTextExt};
+use gpui_kit::base::{
+    Disableable as _, LayoutDirection, LogicalStyledExt as _, TestSupportExt, TestTextExt,
+};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenuItem};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, IntoElement, ParentElement, SharedString, Styled, Toggled, div, px};
+use gpui_kit::{Anchor, App, IntoElement, ParentElement, SharedString, Styled, Toggled, div, px};
 use std::rc::Rc;
 
 /// Picker menus stay within a 240 px square; rows inside truncate at 208 px.
@@ -25,11 +28,43 @@ pub fn compact_select<T: Copy + 'static>(
     theme: MonoTheme,
     on_select: impl Fn(T, &mut App) + 'static,
 ) -> impl IntoElement {
+    compact_select_with_anchor(trigger, Anchor::TopLeft, options, theme, on_select)
+}
+
+/// Like [`compact_select`], anchored to the logical end edge (`TopRight` in LTR, `TopLeft` in
+/// RTL) so dropdowns inside right-aligned popovers open inward and stay inside the viewport.
+pub fn compact_select_end<T: Copy + 'static>(
+    trigger: Button,
+    options: Vec<(String, String, T, bool)>,
+    theme: MonoTheme,
+    cx: &App,
+    on_select: impl Fn(T, &mut App) + 'static,
+) -> impl IntoElement {
+    let anchor = if LayoutDirection::global(cx).is_rtl() {
+        Anchor::TopLeft
+    } else {
+        Anchor::TopRight
+    };
+    compact_select_with_anchor(trigger, anchor, options, theme, on_select)
+}
+
+fn compact_select_with_anchor<T: Copy + 'static>(
+    mut trigger: Button,
+    anchor: Anchor,
+    options: Vec<(String, String, T, bool)>,
+    theme: MonoTheme,
+    on_select: impl Fn(T, &mut App) + 'static,
+) -> impl IntoElement {
     let on_select = Rc::new(on_select);
+    let menu_id = trigger
+        .interactivity()
+        .element_id
+        .clone()
+        .unwrap_or_else(|| 0.into());
     trigger
         .dropdown_caret(true)
         .disabled(options.is_empty())
-        .dropdown_menu(move |menu, window, cx| {
+        .dropdown_menu_with_anchor(anchor, move |menu, window, cx| {
             super::dismiss_popup_menu_on_modal(window, cx);
             options.iter().cloned().fold(
                 menu.max_w(PICKER_MENU_MAX)
@@ -65,5 +100,8 @@ pub fn compact_select<T: Copy + 'static>(
                     )
                 },
             )
+        })
+        .on_open_change(move |&open, window, cx| {
+            OverlayLayerRegistry::set_dropdown_menu_open(window, menu_id.clone(), open, cx);
         })
 }

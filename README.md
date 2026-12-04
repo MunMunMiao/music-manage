@@ -37,7 +37,7 @@ FFprobe sidecars, either bundled or found on `PATH`.
 | `crates/mm-app` | `AppService`: RPC dispatch and the narrow methods the UI calls; wires the engines together. |
 | `crates/mm-ui-kit` | Shared GPUI components, theme, and formatting. |
 | `crates/mm-plugin-api` | Built-in plugin contract, contribution manifests, and host services. |
-| `crates/plugins/` | Chat, cover viewer, properties, and transcode plugins compiled into the app. Each plugin owns its UI and message catalogs. |
+| `crates/plugins/` | Chat, cover viewer, properties, transcode, peak meter, spectrum, and oscilloscope plugins compiled into the app. Each plugin owns its UI and message catalogs. |
 | `crates/mm-ui` | GPUI workbench shell, plugin registry, and the `music-manage` binary. |
 | `crates/rig-sqlite-compat` | Unpublished `rig-sqlite` stand-in on `rusqlite` 0.43, so `rig` 0.47.1 does not pull `rusqlite` 0.32. |
 | `taglib/` | TagLib 2.3.2 submodule, including nested `taglib/3rdparty/utfcpp`. |

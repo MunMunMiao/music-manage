@@ -12,6 +12,7 @@ use rtrb::PushError;
 use super::feed::VoiceFeeder;
 use super::render::{PlaybackControl, RtOutput, Voice, VoiceRingEnds, rt_output};
 use super::{Shared, lock_mutex};
+use crate::tap::AudioTapHub;
 
 /// Largest slice of a non-`f32` device buffer rendered at once.
 const RENDER_SCRATCH_SAMPLES: usize = 8 * 1024;
@@ -130,8 +131,9 @@ fn build_cpal_stream_for_config(
     buffer_size: cpal::BufferSize,
     sample_format: cpal::SampleFormat,
     callbacks: &Arc<AtomicU64>,
+    tap_hub: Option<&Arc<AudioTapHub>>,
 ) -> Result<(OutputPort, cpal::Stream), String> {
-    let (rings, mut rt) = rt_output();
+    let (rings, mut rt) = rt_output(tap_hub);
     let step = (RENDER_SCRATCH_SAMPLES / usize::from(channels.get())) * usize::from(channels.get());
     let stream_config = cpal::StreamConfig {
         channels: channels.get(),
@@ -200,6 +202,7 @@ fn try_open_device_cpal(
     device: &cpal::Device,
     callbacks: &Arc<AtomicU64>,
     try_fallbacks: bool,
+    tap_hub: Option<&Arc<AudioTapHub>>,
 ) -> Result<
     (
         OutputPort,
@@ -223,6 +226,7 @@ fn try_open_device_cpal(
         cpal::BufferSize::Fixed(safe_buf),
         default_cfg.sample_format(),
         callbacks,
+        tap_hub,
     );
     match initial {
         Ok((port, stream)) => Ok((port, (channels, sample_rate), stream)),
@@ -234,6 +238,7 @@ fn try_open_device_cpal(
                 cpal::BufferSize::Default,
                 default_cfg.sample_format(),
                 callbacks,
+                tap_hub,
             ) {
                 return Ok((port, (channels, sample_rate), stream));
             }
@@ -268,6 +273,7 @@ fn try_open_device_cpal(
                         cpal::BufferSize::Default,
                         cfg.sample_format(),
                         callbacks,
+                        tap_hub,
                     ) {
                         return Ok((port, (ch, sr), stream));
                     }
@@ -280,6 +286,7 @@ fn try_open_device_cpal(
 
 pub(super) fn open_default_cpal_stream(
     callbacks: &Arc<AtomicU64>,
+    tap_hub: Option<&Arc<AudioTapHub>>,
 ) -> Result<
     (
         OutputPort,
@@ -290,7 +297,7 @@ pub(super) fn open_default_cpal_stream(
 > {
     let host = cpal::default_host();
     let initial_err = match host.default_output_device() {
-        Some(device) => match try_open_device_cpal(&device, callbacks, false) {
+        Some(device) => match try_open_device_cpal(&device, callbacks, false, tap_hub) {
             Ok(opened) => return Ok(opened),
             Err(err) => err,
         },
@@ -305,7 +312,7 @@ pub(super) fn open_default_cpal_stream(
             if !non_null {
                 continue;
             }
-            if let Ok(opened) = try_open_device_cpal(&device, callbacks, true) {
+            if let Ok(opened) = try_open_device_cpal(&device, callbacks, true, tap_hub) {
                 return Ok(opened);
             }
         }
@@ -315,8 +322,12 @@ pub(super) fn open_default_cpal_stream(
 
 impl Backend {
     /// A backend rendered by a drain thread on a real-time clock, with no device.
-    pub(super) fn headless(callbacks: Arc<AtomicU64>, device_error: Option<String>) -> Self {
-        let (rings, rt) = rt_output();
+    pub(super) fn headless(
+        callbacks: Arc<AtomicU64>,
+        device_error: Option<String>,
+        tap_hub: Option<&Arc<AudioTapHub>>,
+    ) -> Self {
+        let (rings, rt) = rt_output(tap_hub);
         let gate = Arc::new(HeadlessGate {
             stop: AtomicBool::new(false),
             paused: Mutex::new(true),

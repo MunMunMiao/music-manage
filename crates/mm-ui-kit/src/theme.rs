@@ -10,8 +10,8 @@ use gpui_kit::component::scroll::ScrollbarMode;
 use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode};
 use gpui_kit::{App, FontFeatures, Hsla, Pixels, SharedString, hsla, px};
 use mm_core::{
-    Locale, RADIUS_LG, RADIUS_MD, RADIUS_SM, RADIUS_XL, RgbaColor, SupportedPlatform,
-    ThemePreference, ThemeTokens, current_platform,
+    Locale, MeterPaletteChoice, MeterPaletteTokens, RADIUS_LG, RADIUS_MD, RADIUS_SM, RADIUS_XL,
+    RgbaColor, SupportedPlatform, ThemePreference, ThemeTokens, current_platform,
 };
 use mm_i18n::is_rtl_locale;
 use std::sync::Arc;
@@ -83,6 +83,45 @@ pub mod metrics {
     );
 }
 
+/// Meter, spectrum, and oscilloscope palette in GPUI HSLA.
+///
+/// Mirrors [`MeterPaletteTokens`] one-to-one so `PlotCanvas` consumers never build colours
+/// from raw channels (guardrail Rule 9).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MeterPalette {
+    pub bg: Hsla,
+    pub track: Hsla,
+    pub grid: Hsla,
+    pub axis: Hsla,
+    pub label: Hsla,
+    pub level_low: Hsla,
+    pub level_mid: Hsla,
+    pub level_warn: Hsla,
+    pub level_clip: Hsla,
+    pub rms_marker: Hsla,
+    pub peak_cap: Hsla,
+    pub series: [Hsla; 6],
+}
+
+impl MeterPalette {
+    fn from_tokens(tokens: MeterPaletteTokens) -> Self {
+        Self {
+            bg: rgba_to_hsla(tokens.bg),
+            track: rgba_to_hsla(tokens.track),
+            grid: rgba_to_hsla(tokens.grid),
+            axis: rgba_to_hsla(tokens.axis),
+            label: rgba_to_hsla(tokens.label),
+            level_low: rgba_to_hsla(tokens.level_low),
+            level_mid: rgba_to_hsla(tokens.level_mid),
+            level_warn: rgba_to_hsla(tokens.level_warn),
+            level_clip: rgba_to_hsla(tokens.level_clip),
+            rms_marker: rgba_to_hsla(tokens.rms_marker),
+            peak_cap: rgba_to_hsla(tokens.peak_cap),
+            series: tokens.series.map(rgba_to_hsla),
+        }
+    }
+}
+
 /// One resolved Monochrome Pro theme, including radii used by the shell.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MonoTheme {
@@ -139,6 +178,9 @@ pub struct MonoTheme {
     pub viewer_control_active: Hsla,
     pub viewer_fg: Hsla,
     pub viewer_shadow: Hsla,
+    pub meter_mono: MeterPalette,
+    pub meter_classic: MeterPalette,
+    pub meter_dark_scope: MeterPalette,
     pub is_dark: bool,
     pub radius_sm: f32,
     pub radius_md: f32,
@@ -213,11 +255,23 @@ impl MonoTheme {
             viewer_control_active: rgba_to_hsla(tokens.viewer_control_active),
             viewer_fg: rgba_to_hsla(tokens.viewer_fg),
             viewer_shadow: rgba_to_hsla(tokens.viewer_shadow),
+            meter_mono: MeterPalette::from_tokens(tokens.meter_mono),
+            meter_classic: MeterPalette::from_tokens(tokens.meter_classic),
+            meter_dark_scope: MeterPalette::from_tokens(tokens.meter_dark_scope),
             is_dark,
             radius_sm: RADIUS_SM,
             radius_md: RADIUS_MD,
             radius_lg: RADIUS_LG,
             radius_xl: RADIUS_XL,
+        }
+    }
+
+    /// The palette chosen by a real-time analyzer's own configuration.
+    pub fn meter_palette(&self, choice: MeterPaletteChoice) -> MeterPalette {
+        match choice {
+            MeterPaletteChoice::Monochrome => self.meter_mono,
+            MeterPaletteChoice::Classic => self.meter_classic,
+            MeterPaletteChoice::DarkScope => self.meter_dark_scope,
         }
     }
 }

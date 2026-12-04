@@ -12,6 +12,24 @@ use serde_json::json;
 use super::support::open_app;
 use crate::{AppService, AppServiceConfig, DesktopShellHooks};
 
+/// Analyser plugins read the real-time tap through the transport, never an engine handle.
+#[cfg(feature = "test-support")]
+#[test]
+fn transport_exposes_audio_tap_without_engine_handle() {
+    let test = open_app();
+    let tap = test.app.transport().audio_tap();
+    let lease = tap.subscribe();
+    tap.inject_test_samples(&[0.5, -0.5, 0.25, -0.25], 2, 48_000, 1.0, 9, true);
+
+    let mut snapshot = mm_audio::AudioTapSnapshot::default();
+    tap.read_snapshot(mm_audio::TapPoint::PreFader, 2, &mut snapshot);
+    assert_eq!(snapshot.samples, vec![0.5, -0.5, 0.25, -0.25]);
+    assert_eq!((snapshot.channels, snapshot.sample_rate), (2, 48_000));
+    assert!(snapshot.signal_active);
+    assert!(tap.is_signal_active());
+    drop(lease);
+}
+
 #[tokio::test]
 async fn narrow_methods_read_transcript_checkpoint_provider_and_cover_cache() {
     let test = open_app();

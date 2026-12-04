@@ -17,6 +17,7 @@ use rtrb::{Consumer, Producer, PushError};
 
 use super::telemetry::GLOBAL_BUFFER_UNDERRUNS;
 use crate::dsp::{BiquadEqBank, EqPlan, finalize_block_and_rms};
+use crate::tap::{AudioTapHub, TapWriter, next_tap_generation};
 
 /// Maximum channel count whose DSP block is stored inline in [`DspStage`].
 const INLINE_DSP_CHANNELS: usize = 8;
@@ -292,6 +293,8 @@ pub(super) struct Voice {
     gain_bits: Arc<AtomicU32>,
     underruns: Arc<AtomicU64>,
     generation: u64,
+    /// Bumped when a new voice or a seek ring arrives, so the tap flushes stale samples.
+    tap_generation: u64,
     /// Whether a sample has been rendered: before the first one an empty ring is a slow start
     /// (FFmpeg still launching), not an underrun.
     started: bool,
@@ -325,6 +328,7 @@ impl Voice {
             gain_bits,
             underruns,
             generation: 0,
+            tap_generation: next_tap_generation(),
             started: false,
         });
         (
@@ -362,6 +366,7 @@ impl Voice {
         }
         if let Some(gain) = adopted {
             self.dsp.restart(gain);
+            self.tap_generation = next_tap_generation();
         }
     }
 
@@ -391,8 +396,9 @@ impl Voice {
         read > 0
     }
 
-    /// Renders whole frames into `out`; a trailing partial frame is left silent.
-    pub(super) fn render(&mut self, out: &mut [f32]) {
+    /// Renders whole frames into `out`; a trailing partial frame is left silent. The optional tap
+    /// writer receives the Pre-fader samples and the gain in force, allocation- and lock-free.
+    pub(super) fn render(&mut self, out: &mut [f32], mut tap: Option<&mut TapWriter>) {
         self.adopt_swaps();
         let channels = self.dsp.channels();
         let frames_len = (out.len() / channels) * channels;
@@ -400,6 +406,9 @@ impl Voice {
         let out = &mut out[..frames_len];
         if self.control.ended() || self.control.paused.load(Ordering::Acquire) {
             out.fill(0.0);
+            if let Some(writer) = tap.as_deref_mut() {
+                writer.set_signal_active(false);
+            }
             return;
         }
         let gain = f32::from_bits(self.gain_bits.load(Ordering::Relaxed));
@@ -415,10 +424,23 @@ impl Voice {
                     GLOBAL_BUFFER_UNDERRUNS.fetch_add(1, Ordering::Relaxed);
                 }
                 out[written..].fill(0.0);
+                if let Some(writer) = tap.as_deref_mut() {
+                    writer.set_signal_active(false);
+                }
                 return;
             }
             let pending = self.dsp.pending();
             let take = pending.len().min(out.len() - written);
+            if let Some(writer) = tap.as_deref_mut() {
+                writer.set_signal_active(true);
+                writer.push_samples(
+                    &pending[..take],
+                    channels,
+                    self.sample_rate(),
+                    gain,
+                    self.tap_generation,
+                );
+            }
             let target = &mut out[written..written + take];
             if apply_gain {
                 for (dst, src) in target.iter_mut().zip(&pending[..take]) {
@@ -451,6 +473,7 @@ pub(super) struct RtOutput {
     voice: Option<Box<Voice>>,
     inbox: Consumer<Box<Voice>>,
     retired: Producer<Box<Voice>>,
+    tap: Option<TapWriter>,
 }
 
 /// The engine's ends of an [`RtOutput`]'s rings.
@@ -459,7 +482,9 @@ pub(super) struct VoiceRingEnds {
     pub(super) retired: Consumer<Box<Voice>>,
 }
 
-pub(super) fn rt_output() -> (VoiceRingEnds, RtOutput) {
+/// Builds a renderer for one stream. `tap_hub` installs a fresh consumer for that stream, so the
+/// mounted leases keep receiving blocks across a device reopen.
+pub(super) fn rt_output(tap_hub: Option<&Arc<AudioTapHub>>) -> (VoiceRingEnds, RtOutput) {
     let (inbox_tx, inbox) = rtrb::RingBuffer::new(VOICE_INBOX_CAPACITY);
     let (retired, retired_rx) = rtrb::RingBuffer::new(VOICE_RETIRED_CAPACITY);
     (
@@ -471,6 +496,7 @@ pub(super) fn rt_output() -> (VoiceRingEnds, RtOutput) {
             voice: None,
             inbox,
             retired,
+            tap: tap_hub.map(|hub| hub.install_stream()),
         },
     )
 }
@@ -501,8 +527,13 @@ impl RtOutput {
     pub(super) fn render(&mut self, out: &mut [f32]) {
         self.adopt();
         match self.voice.as_mut() {
-            Some(voice) => voice.render(out),
-            None => out.fill(0.0),
+            Some(voice) => voice.render(out, self.tap.as_mut()),
+            None => {
+                out.fill(0.0);
+                if let Some(tap) = self.tap.as_mut() {
+                    tap.set_signal_active(false);
+                }
+            }
         }
     }
 }

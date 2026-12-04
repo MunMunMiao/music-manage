@@ -2,10 +2,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod analysis;
 pub mod cache;
 pub mod decoder;
 pub mod dsp;
 pub mod player;
+
+mod tap;
 
 #[cfg(test)]
 mod test_support;
@@ -38,6 +41,7 @@ pub use player::{
     PlayerStateSnapshot, PlayerStatus, TrackResolveError, TrackResolver, global_audio_telemetry,
     is_native_rodio_format,
 };
+pub use tap::{AudioTap, AudioTapLease, AudioTapSnapshot, TAP_BLOCK_SAMPLES, TapPoint};
 
 pub use mm_core::PlaybackMode;
 

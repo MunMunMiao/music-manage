@@ -6,6 +6,10 @@ publish.workspace = true
 rust-version.workspace = true
 description = "Native playback engine: rodio output, FFmpeg PCM fallback, EQ, and cover cache."
 
+[features]
+# Exposes synthetic real-time tap injection so UI and rendering tests need no audio device.
+test-support = []
+
 [dependencies]
 mm-core.workspace = true
 mm-taglib.workspace = true

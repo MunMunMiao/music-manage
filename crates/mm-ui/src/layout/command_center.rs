@@ -954,8 +954,29 @@ mod tests {
                         command: "open"
                     }
                 ));
+                assert!(matches!(
+                    entries[ai + 2].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "peak-meter",
+                        command: "open"
+                    }
+                ));
+                assert!(matches!(
+                    entries[ai + 3].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "spectrum",
+                        command: "open"
+                    }
+                ));
+                assert!(matches!(
+                    entries[ai + 4].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "oscilloscope",
+                        command: "open"
+                    }
+                ));
                 assert_eq!(
-                    entries[ai + 2].label,
+                    entries[ai + 5].label,
                     mm_i18n::t(locale, "shell.titlebar.toggleLeftDock")
                 );
             });

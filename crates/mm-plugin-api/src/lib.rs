@@ -7,6 +7,7 @@ use mm_core::TabRecord;
 mod host;
 mod manifest;
 pub mod pane;
+pub mod realtime;
 pub mod settings;
 mod state;
 pub mod tab_store;

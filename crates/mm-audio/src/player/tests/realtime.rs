@@ -113,6 +113,66 @@ fn render_never_allocates_or_frees_through_playback_seek_eq_switch_and_underrun(
 
 #[cfg(debug_assertions)]
 #[test]
+fn active_audio_tap_performs_zero_allocations_in_rt_render() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = two_level_wav(dir.path());
+    let player = headless_player();
+    player.set_eq_bands(bands(3.0, 2)).unwrap();
+    let tap = player.audio_tap();
+    // A mounted lease is what turns the copy on; the callback must still allocate nothing.
+    let _lease = tap.subscribe();
+    let (mut engine, mut device) = manual_engine(&player);
+    engine.backend.as_mut().unwrap().device_format = Some(stereo_48k());
+    assert!(engine.start_playback(
+        &source_for(&wav, 1, 2.0),
+        PlaybackStart::LoadAt(0.0),
+        true,
+        false
+    ));
+    let mut period = vec![0.0f32; PERIOD_FRAMES * 2];
+    let mut render = |device: &mut TestDevice, what: &str| {
+        device.feeds.pump();
+        for _ in 0..4 {
+            assert_eq!(render_counting(device, &mut period), 0, "{what} allocated");
+        }
+    };
+
+    render(&mut device, "playback with a mounted tap");
+
+    let mut snapshot = crate::AudioTapSnapshot::default();
+    tap.read_snapshot(crate::TapPoint::PreFader, 64, &mut snapshot);
+    assert!(
+        !snapshot.samples.is_empty(),
+        "the lease receives tap blocks"
+    );
+    assert!(tap.is_signal_active());
+
+    player.set_volume(0.4);
+    engine.apply_gain();
+    render(&mut device, "a volume change");
+
+    player.set_eq_bands(bands(-5.0, 4)).unwrap();
+    render(&mut device, "an EQ update");
+
+    assert!(engine.seek(1.5));
+    render(&mut device, "a seek");
+
+    engine.pause();
+    render(&mut device, "a pause");
+    tap.read_snapshot(crate::TapPoint::PreFader, 8, &mut snapshot);
+    assert!(
+        !snapshot.signal_active,
+        "a paused voice is not a live signal"
+    );
+
+    engine.resume();
+    render(&mut device, "a resume");
+    engine.stop();
+    render(&mut device, "silence");
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn eq_plans_apply_without_allocating_for_any_channel_count() {
     for channels in [2usize, 12] {
         let mut bank = BiquadEqBank::new(48_000.0, channels, &bands(3.0, 2)).unwrap();

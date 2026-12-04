@@ -55,7 +55,10 @@ mm-ui-kit = { path = "crates/mm-ui-kit", version = "=0.1.0" }
 mm-plugin-api = { path = "crates/mm-plugin-api", version = "=0.1.0" }
 mm-plugin-chat = { path = "crates/plugins/chat", version = "=0.1.0" }
 mm-plugin-cover-viewer = { path = "crates/plugins/cover-viewer", version = "=0.1.0" }
+mm-plugin-oscilloscope = { path = "crates/plugins/oscilloscope", version = "=0.1.0" }
+mm-plugin-peak-meter = { path = "crates/plugins/peak-meter", version = "=0.1.0" }
 mm-plugin-properties = { path = "crates/plugins/properties", version = "=0.1.0" }
+mm-plugin-spectrum = { path = "crates/plugins/spectrum", version = "=0.1.0" }
 mm-plugin-transcode = { path = "crates/plugins/transcode", version = "=0.1.0" }
 
 gpui-kit = "0.11.0"
