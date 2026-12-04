@@ -1,0 +1,13 @@
+# Deterministic formatting rules for the music-manage Rust 2024 workspace.
+# `.gitattributes` checks Rust sources out with LF on every platform, so rustfmt can require it.
+edition = "2024"
+style_edition = "2024"
+max_width = 100
+hard_tabs = false
+tab_spaces = 4
+newline_style = "Unix"
+reorder_imports = true
+reorder_modules = true
+remove_nested_parens = true
+merge_derives = true
+use_small_heuristics = "Default"

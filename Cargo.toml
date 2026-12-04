@@ -1,0 +1,167 @@
+[workspace]
+resolver = "3"
+members = [
+    "xtask",
+    "crates/mm-core",
+    "crates/mm-i18n",
+    "crates/mm-taglib",
+    "crates/mm-db",
+    "crates/mm-secrets",
+    "crates/mm-media",
+    "crates/mm-audio",
+    "crates/mm-ai",
+    "crates/mm-app",
+    "crates/mm-ui-kit",
+    "crates/mm-plugin-api",
+    "crates/plugins/*",
+    "crates/mm-ui",
+]
+default-members = [
+    "crates/mm-core",
+    "crates/mm-i18n",
+    "crates/mm-taglib",
+    "crates/mm-db",
+    "crates/mm-secrets",
+    "crates/mm-media",
+    "crates/mm-audio",
+    "crates/mm-ai",
+    "crates/mm-app",
+    "crates/mm-ui-kit",
+    "crates/mm-plugin-api",
+    "crates/plugins/*",
+    "crates/mm-ui",
+]
+
+[workspace.package]
+edition = "2024"
+# Private workspace: never published to crates.io. Required for cargo-deny to treat
+# these crates as private rather than unlicensed.
+publish = false
+version = "0.1.0"
+# Declare the version supported today; lowering it requires measurement with `cargo msrv`.
+rust-version = "1.98"
+
+[workspace.dependencies]
+mm-core = { path = "crates/mm-core", version = "=0.1.0" }
+mm-i18n = { path = "crates/mm-i18n", version = "=0.1.0" }
+mm-taglib = { path = "crates/mm-taglib", version = "=0.1.0" }
+mm-db = { path = "crates/mm-db", version = "=0.1.0" }
+mm-secrets = { path = "crates/mm-secrets", version = "=0.1.0" }
+mm-media = { path = "crates/mm-media", version = "=0.1.0" }
+mm-audio = { path = "crates/mm-audio", version = "=0.1.0" }
+mm-ai = { path = "crates/mm-ai", version = "=0.1.0" }
+mm-app = { path = "crates/mm-app", version = "=0.1.0" }
+mm-ui-kit = { path = "crates/mm-ui-kit", version = "=0.1.0" }
+mm-plugin-api = { path = "crates/mm-plugin-api", version = "=0.1.0" }
+mm-plugin-chat = { path = "crates/plugins/chat", version = "=0.1.0" }
+mm-plugin-cover-viewer = { path = "crates/plugins/cover-viewer", version = "=0.1.0" }
+mm-plugin-properties = { path = "crates/plugins/properties", version = "=0.1.0" }
+mm-plugin-transcode = { path = "crates/plugins/transcode", version = "=0.1.0" }
+
+gpui-kit = "0.11.0"
+gpui-devtools = "0.6.0"
+rig = { version = "0.47.1", default-features = false, features = ["reqwest", "agent", "derive", "rustls", "rmcp", "memory"] }
+rig-rmcp = "0.47.1"
+rusqlite = { version = "0.43.0", features = ["bundled-full"] }
+rodio = "0.23.0"
+cpal = "0.18.2"
+keyring = "4.2.0"
+# Only the diagnostics bundle needs zip, and it writes deflate. The default feature set pulls
+# lzma/xz/zstd/bzip2/aes and, through lzma-rust2, a yanked `sha2 0.11.2`.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+rfd = "0.18.0"
+open = "5.4.5"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "process", "net"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream"] }
+aes-gcm = "0.10"
+base64 = "0.22"
+rand = "0.9"
+sha2 = "0.10"
+blake3 = "1.8.8"
+# Lock-free SPSC ring for the real-time audio path; already in the graph through rodio.
+rtrb = "0.3.6"
+chrono = "0.4"
+uuid = { version = "1", features = ["v4", "serde"] }
+regex = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+url = "2"
+image = "0.25"
+futures = "0.3"
+cmake = "0.1"
+cc = "1"
+tempfile = "3"
+insta = { version = "1.49.0", default-features = false }
+proptest = "1.12.0"
+# Test-only global allocator that counts (de)allocations inside `assert_no_alloc` scopes.
+assert_no_alloc = { version = "1.1.2", default-features = false, features = ["warn_debug"] }
+
+[profile.dev]
+# Keep default dev/test artifacts lean (~4–5 GB vs. 21+ GB with full DWARF);
+# #[track_caller] and GPUI inspector source locations still work with debug = 0.
+debug = 0
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.test]
+debug = 0
+
+[profile.dev-fast]
+inherits = "dev"
+debug = 0
+codegen-units = 64
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+[profile.perf]
+inherits = "release"
+lto = false
+codegen-units = 16
+debug = 1
+strip = "none"
+
+# Workspace-wide lint policy. Every member, `xtask` and `crates/rig-sqlite-compat` inherit it
+# with `[lints] workspace = true`. "warn" lints fail CI, which runs Clippy with `-D warnings`;
+# `scripts/guardrails.sh --full` and CI also pass the deny list to `cargo clippy` directly.
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+# `pub` means "part of this crate's API". An item no other crate can reach is `pub(crate)`.
+unreachable_pub = "warn"
+# Every public type can be printed in logs, test failures and debugger sessions.
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
+# Libraries report through `tracing`; the GUI has no console. CLIs, examples and benchmark
+# reports opt out with a scoped `#[allow(.., reason = "..")]`; `#[cfg(test)]` code is exempt
+# (`allow-print-in-tests` in clippy.toml).
+print_stdout = "warn"
+print_stderr = "warn"
+# Every suppression says why, and is an `#[expect]`: once its lint stops firing it fails, so a
+# stale suppression is removed instead of kept "just in case". (`#![allow]` at module level stays.)
+allow_attributes_without_reason = "warn"
+allow_attributes = "warn"
+# Production code either handles the failure or states with `expect` why it cannot happen; a
+# build script returns an error from `main`. Tests are exempt (`allow-*-in-tests` in clippy.toml).
+unwrap_used = "deny"
+panic = "deny"
+# `unsafe` lives only in mm-taglib (decision #8); every block says why it is sound.
+undocumented_unsafe_blocks = "deny"
+
+# rig 0.47.1's optional rig-sqlite crate pins rusqlite 0.32. Cargo still
+# resolves that optional edge, and its libsqlite3-sys cannot coexist with
+# rusqlite 0.43. This stand-in keeps the same package name on rusqlite 0.43.
+[patch.crates-io]
+rig-sqlite = { path = "crates/rig-sqlite-compat" }

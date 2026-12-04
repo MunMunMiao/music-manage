@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Repository pre-commit hook: the hook it replaced, then the fast guardrails
+# (Rules 1-9, rustfmt, actionlint; warm runs take a few seconds).
+set -euo pipefail
+
+"$(dirname "$0")/run-chained" pre-commit "$@"
+cd "$(git rev-parse --show-toplevel)"
+exec bash scripts/guardrails.sh

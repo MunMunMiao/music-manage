@@ -1,0 +1,161 @@
+[advisories]
+yanked = "deny"
+ignore = [
+    # chrono is unmaintained; there is no safe upgrade in the 0.4 line yet.
+    # `time` is not a drop-in replacement for the formatting/parsing paths mm-ai and
+    # mm-ui use. Revisit when chrono ships a maintained release or we migrate off it.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no safe upgrade available; tracked in docs/project-decisions.md" },
+]
+
+[licenses]
+# The workspace is `publish = false`; our own crates are not distributed as crates.io
+# packages, so they carry no license expression. Third-party crates are still checked.
+private = { ignore = true }
+allow = [
+    "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
+    "ISC", "Zlib", "Unicode-3.0", "MPL-2.0", "CC0-1.0", "0BSD",
+    "BSL-1.0", "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.93
+exceptions = [
+    # LLVM fuzzing runtime in the crate graph.
+    { name = "libfuzzer-sys", version = "=0.4.13", allow = ["NCSA"] },
+]
+
+[bans]
+wildcards = "deny"
+# Duplicate versions are normal for GPUI backends and this transitive dependency tree;
+# use `cargo tree -d` when investigating them.
+multiple-versions = "allow"
+deny = []
+skip = []
+
+[bans.build]
+include-workspace = true
+# Existing compiler probes, code generators, and native/platform bindings reported by
+# `cargo deny check bans`; unlisted crates may not introduce build scripts.
+allow-build-scripts = [
+    "ahash",
+    "alsa-sys",
+    "anyhow",
+    "ash",
+    "async-io",
+    "av-scenechange",
+    "aws-lc-rs",
+    "aws-lc-sys",
+    "blake3",
+    "cbindgen",
+    "constant_time_eq",
+    "cpal",
+    "crc32fast",
+    "crossbeam-deque",
+    "crossbeam-epoch",
+    "crossbeam-utils",
+    "crunchy",
+    "encoding_rs",
+    "freetype-sys",
+    "generic-array",
+    "getrandom",
+    "glutin_wgl_sys",
+    "gpui-component",
+    "gpui-fast",
+    "gpui-fast-apple",
+    "gpui-fast-windows",
+    "gpui-kit-assets",
+    "gpui-pre",
+    "gpui-pre-apple",
+    "gpui-pre-windows",
+    "gpui-pre-ztracing",
+    "heapless",
+    "html5ever",
+    "httparse",
+    "iana-time-zone-haiku",
+    "icu_locale_fallback_data",
+    "icu_normalizer_data",
+    "icu_properties_data",
+    "icu_segmenter_data",
+    "inotify-sys",
+    "jni",
+    "jni-macros",
+    "jni-sys@0.3.1", # The 0.4.x version has no build script.
+    "khronos-egl",
+    "khronos_api",
+    "libc",
+    "libfuzzer-sys",
+    "libm",
+    "libsqlite3-sys",
+    "mac-notification-sys",
+    "markup5ever",
+    "memoffset",
+    "mime_guess",
+    "mm-core", # Embeds the compiler version.
+    "mm-i18n", # Merges and validates the locale catalogs.
+    "mm-taglib", # Builds TagLib and the C++ FFI wrapper with cmake/cc.
+    "naga",
+    "nix",
+    "num-bigint-dig",
+    "num-traits",
+    "objc-sys",
+    "objc2",
+    "parking_lot_core",
+    "paste",
+    "pathfinder_simd",
+    "portable-atomic",
+    "portable-atomic-util",
+    "proc-macro2",
+    "quote",
+    "rav1e",
+    "rayon-core",
+    "ref-cast",
+    "rfd",
+    "ring",
+    "rmcp",
+    "rust-i18n",
+    "rustix",
+    "rustls",
+    "rustversion",
+    "serde",
+    "serde_core",
+    "serde_json",
+    "slotmap",
+    "sqlite-wasm-rs",
+    "system-configuration-sys",
+    "target-features",
+    "thiserror",
+    "tiny-keccak",
+    "unicode-general-category",
+    "vswhom-sys",
+    "wasm-bindgen",
+    "wasm-bindgen-shared",
+    "wayland-backend",
+    "wayland-client",
+    "wayland-sys",
+    "wgpu",
+    "wgpu-core",
+    "wgpu-hal",
+    "winapi",
+    "winapi-i686-pc-windows-gnu",
+    "winapi-x86_64-pc-windows-gnu",
+    "windows_aarch64_gnullvm",
+    "windows_aarch64_msvc",
+    "windows_i686_gnu",
+    "windows_i686_gnullvm",
+    "windows_i686_msvc",
+    "windows_x86_64_gnu",
+    "windows_x86_64_gnullvm",
+    "windows_x86_64_msvc",
+    "wit-bindgen",
+    "xim-parser",
+    "yeslogic-fontconfig-sys",
+    "zed-font-kit",
+    "zerocopy",
+    "zmij",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# The local rig-sqlite path patch needs no git/registry allowance and avoids
+# rig's conflicting libsqlite3-sys dependency.
+allow-git = []

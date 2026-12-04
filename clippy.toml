@@ -1,0 +1,48 @@
+# Workspace Clippy configuration for music-manage.
+# Enforced via `scripts/guardrails.sh --full` and `.github/workflows/ci.yml`.
+too-many-arguments-threshold = 8
+type-complexity-threshold = 350
+cognitive-complexity-threshold = 35
+# `print_stdout` / `print_stderr` are workspace lints; tests may print diagnostics.
+allow-print-in-tests = true
+# `unwrap_used` / `panic` are workspace lints; a failing test is how a test reports.
+allow-unwrap-in-tests = true
+allow-panic-in-tests = true
+doc-valid-idents = [
+    "AccessKit",
+    "AppleSilicon",
+    "AudioToolbox",
+    "CoreAudio",
+    "CoreGraphics",
+    "CoreText",
+    "DSDIFF",
+    "DevTools",
+    "DirectWrite",
+    "FFmpeg",
+    "FFprobe",
+    "FreeType",
+    "GPUI",
+    "GitHub",
+    "ID3v1",
+    "ID3v2",
+    "LAME",
+    "MusicBrainz",
+    "OAuth",
+    "OpenAI",
+    "Opus",
+    "PKCE",
+    "ReplayGain",
+    "SQLite",
+    "Symphonia",
+    "TagLib",
+    "TrueAudio",
+    "Vorbis",
+    "WGPU",
+    "WavPack",
+    "WebView",
+    "macOS",
+]
+
+disallowed-methods = [
+    { path = "serde_json::from_reader", reason = "Parsing from a reader is much slower than reading into a Vec first; use serde_json::from_slice.", replacement = "serde_json::from_slice" },
+]

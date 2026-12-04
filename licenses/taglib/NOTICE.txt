@@ -1,0 +1,22 @@
+TagLib and utfcpp
+
+Music Manage uses TagLib to read and write audio tags. The desktop application
+links TagLib statically. For the TagLib files offered under LGPL 2.1 or MPL
+1.1, Music Manage uses the MPL 1.1 option. See MPL-1.1.txt. This does not
+apply CC0 to TagLib or MPL to independently licensed third-party files.
+The source files retain their original copyright and license notices; upstream
+contributors are listed in TagLib's AUTHORS file.
+
+Corresponding TagLib source (v2.3.2):
+  https://github.com/taglib/taglib/commit/deadc2990767dfbda0701e0ab35fdeea653db08f
+
+TagLib includes utfcpp, copyright Nemanja Trifunovic and contributors.
+It is distributed under the Boost Software License 1.0; see UTFCPP-LICENSE.txt.
+The corresponding nested source is:
+  https://github.com/nemtrif/utfcpp/commit/2d8e20b22dcb3e9b3c4f52103182ebda949c6089
+
+When redistributing this build, provide the TagLib source at the first commit,
+with utfcpp at the second, and any changes you actually ship. The unmodified
+submodule checkouts, the local CMake settings (crates/taglib/build.rs), and
+the separate wrapper (crates/taglib/cpp/) identify the inputs to this build.
+The URLs above identify upstream commits, not a Music Manage release site.

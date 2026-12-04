@@ -1,0 +1,176 @@
+name: FFmpeg sidecars
+
+# Builds the audio-only LGPL ffmpeg/ffprobe pairs for Apple Silicon and Windows x64.
+# Also callable from bundle.yml, which consumes the artifacts.
+on:
+  workflow_dispatch:
+  workflow_call:
+  pull_request:
+    paths:
+      - "scripts/build-ffmpeg/**"
+  push:
+    branches: [main, master]
+    paths:
+      - "scripts/build-ffmpeg/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ffmpeg-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: sidecars (aarch64-apple-darwin)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      TRIPLE: aarch64-apple-darwin
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Cache downloads and the build tree
+        # Keyed by the pinned sources and the build scripts, so a version bump
+        # or a configure-line change rebuilds instead of reusing stale output.
+        # Only work/ is cached: out/ holds the binaries that are verified and
+        # uploaded, and every job builds them from this run's scripts. The step
+        # below turns "out/ is never a cache path" into a failing check.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            scripts/build-ffmpeg/work
+          key: ffmpeg-${{ runner.os }}-${{ env.TRIPLE }}-${{ hashFiles('scripts/build-ffmpeg/versions.env', 'scripts/build-ffmpeg/build.sh', 'scripts/build-ffmpeg/build-windows.sh') }}
+          restore-keys: |
+            ffmpeg-${{ runner.os }}-${{ env.TRIPLE }}-
+
+      - name: Confirm no build output came from the cache
+        # Regression guard for a stale-sidecar incident: out/ must never be
+        # restored from a cache, so the uploaded artifact always comes from
+        # this run's scripts (see docs/ci.md).
+        run: |
+          set -euo pipefail
+          if [ -e scripts/build-ffmpeg/out ]; then
+            echo "::error::scripts/build-ffmpeg/out was restored from a cache; remove it from the cache paths in this workflow"
+            exit 1
+          fi
+
+      - name: Ensure build tools and a sample-generating ffmpeg
+        run: |
+          set -euo pipefail
+          # The runner image ships clang, cmake, make and shasum; pkg-config and
+          # a system ffmpeg come from Homebrew.
+          command -v pkg-config >/dev/null 2>&1 || brew install pkg-config
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          pkg-config --version
+          ffmpeg -version | head -n 1
+
+      - name: Build ffmpeg and ffprobe
+        run: scripts/build-ffmpeg/build.sh "$TRIPLE"
+
+      - name: Verify the sidecars
+        run: |
+          set -euo pipefail
+          SYS_FFMPEG="$(command -v ffmpeg)"
+          SYS_FFPROBE="$(command -v ffprobe)"
+          export SYS_FFMPEG SYS_FFPROBE
+          scripts/build-ffmpeg/verify.sh "$TRIPLE"
+
+      - name: Upload sidecars and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-${{ env.TRIPLE }}
+          path: scripts/build-ffmpeg/out/${{ env.TRIPLE }}/
+          if-no-files-found: error
+
+  windows:
+    name: sidecars (x86_64-pc-windows-msvc)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Normalize line endings for the build scripts
+        # actions/checkout does not override core.autocrlf, so a Windows
+        # checkout can write CRLF. bash then rejects `set -euo pipefail\r`, and
+        # sourcing versions.env keeps a trailing CR in every value.
+        shell: bash
+        run: |
+          set -euo pipefail
+          find scripts -type f \( -name '*.sh' -o -name 'versions.env' \) -exec sed -i 's/\r$//' {} +
+
+      # Order matters: the MSVC environment must be exported before the MSYS2
+      # shell runs, and that shell must inherit the Windows PATH so cl.exe,
+      # nmake.exe and lib.exe stay reachable.
+      - name: Set up the MSVC environment
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Set up MSYS2
+        # CMake is deliberately not installed here: the inherited Windows PATH
+        # supplies the runner image's CMake, which drives the Visual Studio
+        # generator that the Opus build in build-windows.sh asks for.
+        uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2.33.0
+        with:
+          msystem: MINGW64
+          path-type: inherit
+          update: false
+          install: >-
+            make
+            pkgconf
+            nasm
+            curl
+            tar
+            xz
+            gzip
+            sed
+            gawk
+            coreutils
+            ca-certificates
+
+      - name: Cache downloads and the build tree
+        # work/ only, for the reason given in the macOS job: out/ must never
+        # come from a cache.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            scripts/build-ffmpeg/work
+          key: ffmpeg-${{ runner.os }}-x86_64-pc-windows-msvc-${{ hashFiles('scripts/build-ffmpeg/versions.env', 'scripts/build-ffmpeg/build.sh', 'scripts/build-ffmpeg/build-windows.sh') }}
+          restore-keys: |
+            ffmpeg-${{ runner.os }}-x86_64-pc-windows-msvc-
+
+      - name: Confirm no build output came from the cache
+        # Same guard as the macOS job: out/ must start empty in every run.
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -e scripts/build-ffmpeg/out ]; then
+            echo "::error::scripts/build-ffmpeg/out was restored from a cache; remove it from the cache paths in this workflow"
+            exit 1
+          fi
+
+      - name: Build ffmpeg.exe and ffprobe.exe
+        shell: msys2 {0}
+        run: ./scripts/build-ffmpeg/build-windows.sh x86_64-pc-windows-msvc
+
+      - name: Smoke-test the Windows binaries
+        # scripts/build-ffmpeg/verify.sh is macOS-only (it uses otool, Rosetta
+        # and BSD stat), so it cannot run here. This checks that the binaries
+        # start and that the build is the expected LGPL configuration.
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          out=scripts/build-ffmpeg/out/x86_64-pc-windows-msvc
+          "$out/ffmpeg-x86_64-pc-windows-msvc.exe" -version | head -n 1
+          "$out/ffmpeg-x86_64-pc-windows-msvc.exe" -version | grep -q -- '--disable-gpl'
+          "$out/ffprobe-x86_64-pc-windows-msvc.exe" -version | head -n 1
+
+      - name: Upload sidecars and checksums
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ffmpeg-x86_64-pc-windows-msvc
+          path: scripts/build-ffmpeg/out/x86_64-pc-windows-msvc/
+          if-no-files-found: error

@@ -1,0 +1,675 @@
+//! Schema migrations. Statement order matches `electron/backend/db/migrations.ts`.
+//! `foreign_keys` is toggled outside the rebuild transaction; SQLite ignores that
+//! pragma while a transaction is open.
+
+use crate::schema::{DatabaseError, DbResult, now_iso};
+use rusqlite::{Connection, OptionalExtension};
+
+pub const DEFAULT_WORKLIST_NAME: &str = "Default List";
+
+macro_rules! tracks_columns_sql {
+    () => {
+        r#"
+  "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  "path" TEXT NOT NULL,
+  "track_key" TEXT NOT NULL UNIQUE,
+  "cue_path" TEXT,
+  "cue_track_no" INTEGER,
+  "cue_start_ms" INTEGER,
+  "cue_end_ms" INTEGER,
+  "size" INTEGER NOT NULL,
+  "mtime" INTEGER NOT NULL,
+  "container" TEXT NOT NULL,
+  "codec" TEXT NOT NULL,
+  "duration_ms" INTEGER NOT NULL,
+  "bitrate" INTEGER,
+  "sample_rate" INTEGER,
+  "channels" INTEGER,
+  "bit_depth" INTEGER,
+  "title" TEXT,
+  "artist" TEXT,
+  "album" TEXT,
+  "album_artist" TEXT,
+  "artist_key" TEXT,
+  "artist_spelling" TEXT,
+  "artist_spelling_fold" TEXT,
+  "album_fold" TEXT,
+  "group_artist_fold" TEXT,
+  "album_key" TEXT,
+  "album_id" TEXT,
+  "artist_id" TEXT,
+  "genre" TEXT,
+  "year" INTEGER,
+  "track_no" INTEGER,
+  "track_total" INTEGER,
+  "disc_no" INTEGER,
+  "disc_total" INTEGER,
+  "comment" TEXT,
+  "has_cover" INTEGER NOT NULL DEFAULT 0,
+  "cover_hash" TEXT,
+  "tags" TEXT NOT NULL DEFAULT '{}',
+  "writable" INTEGER NOT NULL DEFAULT 1,
+  "missing" INTEGER NOT NULL DEFAULT 0,
+  "scan_error" TEXT,
+  "added_at" TEXT NOT NULL,
+  "updated_at" TEXT NOT NULL
+"#
+    };
+}
+
+const CREATE_TRACKS_COLUMNS_SQL: &str = tracks_columns_sql!();
+
+const CREATE_TRACKS_DDL: &str = concat!(
+    r#"CREATE TABLE IF NOT EXISTS "tracks" ("#,
+    tracks_columns_sql!(),
+    ")"
+);
+
+const NEW_TRACK_COLUMNS: &[&str] = &[
+    "track_key",
+    "cue_path",
+    "cue_track_no",
+    "cue_start_ms",
+    "cue_end_ms",
+    "cover_hash",
+];
+
+const KNOWN_TRACK_COLUMNS: &[&str] = &[
+    "id",
+    "path",
+    "track_key",
+    "cue_path",
+    "cue_track_no",
+    "cue_start_ms",
+    "cue_end_ms",
+    "size",
+    "mtime",
+    "container",
+    "codec",
+    "duration_ms",
+    "bitrate",
+    "sample_rate",
+    "channels",
+    "bit_depth",
+    "title",
+    "artist",
+    "album",
+    "album_artist",
+    "artist_key",
+    "artist_spelling",
+    "artist_spelling_fold",
+    "album_fold",
+    "group_artist_fold",
+    "album_key",
+    "album_id",
+    "artist_id",
+    "genre",
+    "year",
+    "track_no",
+    "track_total",
+    "disc_no",
+    "disc_total",
+    "comment",
+    "has_cover",
+    "cover_hash",
+    "tags",
+    "writable",
+    "missing",
+    "scan_error",
+    "added_at",
+    "updated_at",
+];
+
+pub const CORE_TABLES_DDL: &[&str] = &[
+    CREATE_TRACKS_DDL,
+    r#"CREATE TABLE IF NOT EXISTS "worklists" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "name" TEXT NOT NULL,
+    "position" INTEGER NOT NULL,
+    "is_default" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TEXT NOT NULL,
+    "updated_at" TEXT NOT NULL
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "worklist_tracks" (
+    "worklist_id" INTEGER NOT NULL REFERENCES "worklists"("id") ON DELETE CASCADE,
+    "track_id" INTEGER NOT NULL REFERENCES "tracks"("id") ON DELETE CASCADE,
+    "position" INTEGER NOT NULL,
+    "added_at" TEXT NOT NULL,
+    PRIMARY KEY ("worklist_id", "track_id")
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "library_roots" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "path" TEXT NOT NULL UNIQUE,
+    "added_at" TEXT NOT NULL,
+    "last_scan_at" TEXT
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "settings" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "key" TEXT NOT NULL UNIQUE,
+    "value" TEXT NOT NULL
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "providers" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "name" TEXT NOT NULL UNIQUE,
+    "base_url" TEXT NOT NULL,
+    "default_model" TEXT NOT NULL,
+    "options" TEXT NOT NULL DEFAULT '{}',
+    "created_at" TEXT,
+    "enabled" INTEGER NOT NULL DEFAULT 1,
+    "is_default" INTEGER NOT NULL DEFAULT 0,
+    "visible_models" TEXT NOT NULL DEFAULT '[]'
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "conversations" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "provider_id" INTEGER NOT NULL,
+    "model" TEXT NOT NULL,
+    "title" TEXT,
+    "worklist_id" INTEGER REFERENCES "worklists"("id") ON DELETE SET NULL,
+    "created_at" TEXT NOT NULL
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "messages" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "conversation_id" INTEGER NOT NULL REFERENCES "conversations"("id") ON DELETE CASCADE,
+    "role" TEXT NOT NULL,
+    "message" TEXT NOT NULL,
+    "created_at" TEXT NOT NULL
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "edit_batches" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "source" TEXT NOT NULL,
+    "summary" TEXT NOT NULL,
+    "created_at" TEXT NOT NULL,
+    "undone_at" TEXT
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "edit_items" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "batch_id" INTEGER NOT NULL,
+    "track_id" INTEGER NOT NULL,
+    "before" TEXT NOT NULL,
+    "after" TEXT NOT NULL,
+    "before_cover_file" TEXT
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "mcp_servers" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "name" TEXT NOT NULL UNIQUE,
+    "transport" TEXT NOT NULL,
+    "command" TEXT,
+    "args" TEXT NOT NULL DEFAULT '[]',
+    "url" TEXT,
+    "enabled" INTEGER NOT NULL DEFAULT 1,
+    "tool_policy" TEXT NOT NULL DEFAULT '{}',
+    "auth_kind" TEXT NOT NULL DEFAULT 'none',
+    "registration" TEXT NOT NULL DEFAULT 'dynamic',
+    "client_id" TEXT,
+    "cimd_url" TEXT,
+    "allow_insecure_http" INTEGER NOT NULL DEFAULT 0,
+    "secret_configured" INTEGER NOT NULL DEFAULT 0,
+    "header_names" TEXT NOT NULL DEFAULT '[]'
+  )"#,
+    r#"CREATE TABLE IF NOT EXISTS "encrypted_secrets" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+    "namespace" TEXT NOT NULL,
+    "secret_key" TEXT NOT NULL,
+    "ciphertext" TEXT NOT NULL,
+    "created_at" TEXT NOT NULL,
+    "updated_at" TEXT NOT NULL,
+    UNIQUE ("namespace", "secret_key")
+  )"#,
+];
+
+pub const FTS_SCHEMA: &[&str] = &[
+    r#"CREATE VIRTUAL TABLE IF NOT EXISTS "tracks_fts" USING fts5(
+    "title", "artist", "album", "album_artist", "genre", "path",
+    content='tracks', content_rowid='id', tokenize='trigram'
+  )"#,
+    r#"CREATE TRIGGER IF NOT EXISTS "tracks_fts_ai" AFTER INSERT ON "tracks" BEGIN
+    INSERT INTO "tracks_fts" ("rowid", "title", "artist", "album", "album_artist", "genre", "path")
+    VALUES (new."id", new."title", new."artist", new."album", new."album_artist", new."genre", new."path");
+  END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS "tracks_fts_ad" AFTER DELETE ON "tracks" BEGIN
+    INSERT INTO "tracks_fts" ("tracks_fts", "rowid", "title", "artist", "album", "album_artist", "genre", "path")
+    VALUES ('delete', old."id", old."title", old."artist", old."album", old."album_artist", old."genre", old."path");
+  END"#,
+    r#"CREATE TRIGGER IF NOT EXISTS "tracks_fts_au" AFTER UPDATE OF "id", "title", "artist", "album", "album_artist", "genre", "path" ON "tracks"
+    WHEN old."id" IS NOT new."id"
+      OR old."title" IS NOT new."title"
+      OR old."artist" IS NOT new."artist"
+      OR old."album" IS NOT new."album"
+      OR old."album_artist" IS NOT new."album_artist"
+      OR old."genre" IS NOT new."genre"
+      OR old."path" IS NOT new."path"
+    BEGIN
+    INSERT INTO "tracks_fts" ("tracks_fts", "rowid", "title", "artist", "album", "album_artist", "genre", "path")
+    VALUES ('delete', old."id", old."title", old."artist", old."album", old."album_artist", old."genre", old."path");
+    INSERT INTO "tracks_fts" ("rowid", "title", "artist", "album", "album_artist", "genre", "path")
+    VALUES (new."id", new."title", new."artist", new."album", new."album_artist", new."genre", new."path");
+  END"#,
+];
+
+pub const LIBRARY_INDEXES_DDL: &[&str] = &[
+    r#"CREATE INDEX IF NOT EXISTS "tracks_artist_idx" ON "tracks" ("artist")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_artist_key_idx" ON "tracks" ("artist_key")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_missing_idx" ON "tracks" ("missing")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_added_at_idx" ON "tracks" ("added_at")"#,
+    // Covers membership lookups by track (`worklist_membership_counts`, the context menu,
+    // `ON DELETE CASCADE` from `tracks`) without visiting the table.
+    r#"CREATE INDEX IF NOT EXISTS "worklist_tracks_track_worklist" ON "worklist_tracks" ("track_id", "worklist_id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "conversations_worklist_id_idx" ON "conversations" ("worklist_id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "messages_conversation_id_idx" ON "messages" ("conversation_id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_contract_order" ON "tracks" ("artist", "album", "disc_no", "track_no", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "worklist_tracks_worklist_position" ON "worklist_tracks" ("worklist_id", "position", "track_id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_title_id" ON "tracks" ("title", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_title_desc_id" ON "tracks" ("title" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_artist_desc_id" ON "tracks" ("artist" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_album_artist_id" ON "tracks" ("album_artist", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_album_artist_desc_id" ON "tracks" ("album_artist" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_year_desc_id" ON "tracks" ("year" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_year_id" ON "tracks" ("year", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_album_key_page" ON "tracks" (
+    "album_key", "album", "album_artist", "artist", "album_fold",
+    "group_artist_fold", "year", "has_cover", "duration_ms", "added_at"
+  ) WHERE "album_key" IS NOT NULL AND "album_key" != ''"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_artist_fields" ON "tracks" ("artist", "album", "album_artist")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_artist_id" ON "tracks" ("artist_id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_duration_id" ON "tracks" ("duration_ms", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_duration_desc_id" ON "tracks" ("duration_ms" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_added_desc_id" ON "tracks" ("added_at" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_path_id" ON "tracks" ("path", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_path_desc_id" ON "tracks" ("path" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_container_path_id" ON "tracks" ("container", "path", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_container_desc_id" ON "tracks" ("container" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_album_id" ON "tracks" ("album", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_album_desc_id" ON "tracks" ("album" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_genre_idx" ON "tracks" ("genre")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_album_group_cover" ON "tracks" (
+    COALESCE("album_artist", "artist", ''), "album", "year", "has_cover", "duration_ms", "added_at", "album_artist", "artist"
+  ) WHERE "album" IS NOT NULL AND "album" != ''"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_artist_group_cover" ON "tracks" (
+    "artist", "artist_key", "album_key"
+  ) WHERE "artist" IS NOT NULL AND "artist" != ''"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_summary_cover" ON "tracks" (
+    "missing", "scan_error", "has_cover", "added_at", "duration_ms", "size",
+    "title", "artist", "album", "album_artist", "genre", "year", "track_no"
+  )"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_id_facet_cover" ON "tracks" (
+    "id", "album", "album_artist", "artist", "artist_key", "album_key",
+    "year", "has_cover", "duration_ms", "added_at", "missing", "scan_error",
+    "size", "title", "genre", "track_no", "container"
+  )"#,
+    r#"CREATE INDEX IF NOT EXISTS "edit_items_batch_id_idx" ON "edit_items" ("batch_id", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "edit_items_track_id_idx" ON "edit_items" ("track_id")"#,
+    // v4: single-column table sorts the UI offers, each with the `id` tie-breaker the query
+    // appends, so a full table fetch or deep page never sorts in a temporary B-tree.
+    r#"CREATE INDEX IF NOT EXISTS "tracks_container_id" ON "tracks" ("container", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_disc_no_id" ON "tracks" ("disc_no", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_disc_no_desc_id" ON "tracks" ("disc_no" DESC, "id" ASC)"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_track_no_id" ON "tracks" ("track_no", "id")"#,
+    r#"CREATE INDEX IF NOT EXISTS "tracks_track_no_desc_id" ON "tracks" ("track_no" DESC, "id" ASC)"#,
+];
+
+/// Indexes earlier schema versions created that v4 drops: `tracks_album_idx` is a prefix of
+/// `tracks_album_id`, and `worklist_tracks_track_id_idx` a prefix of
+/// `worklist_tracks_track_worklist`. Each one only cost writes.
+pub const DROPPED_INDEXES: &[&str] = &["tracks_album_idx", "worklist_tracks_track_id_idx"];
+
+pub fn table_exists(conn: &Connection, name: &str) -> DbResult<bool> {
+    let found: Option<String> = conn
+        .query_row(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?1 LIMIT 1",
+            [name],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(found.is_some())
+}
+
+fn exec(conn: &Connection, sql: &str) -> DbResult<()> {
+    conn.execute_batch(sql)?;
+    Ok(())
+}
+
+fn quote_ident(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
+fn get_table_columns(conn: &Connection, table: &str) -> DbResult<Vec<String>> {
+    let sql = format!("PRAGMA table_info({})", quote_ident(table));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map((), |row| row.get::<_, String>(1))?;
+    let mut columns = Vec::new();
+    for row in rows {
+        columns.push(row?);
+    }
+    Ok(columns)
+}
+
+fn set_foreign_keys(conn: &Connection, enabled: bool) -> DbResult<()> {
+    conn.pragma_update(None, "foreign_keys", if enabled { "ON" } else { "OFF" })?;
+    Ok(())
+}
+
+fn run_with_foreign_keys_off(
+    conn: &mut Connection,
+    action: impl FnOnce(&rusqlite::Transaction<'_>) -> DbResult<()>,
+) -> DbResult<()> {
+    set_foreign_keys(conn, false)?;
+    let result = (|| {
+        let tx = conn.transaction()?;
+        action(&tx)?;
+        tx.commit()?;
+        Ok(())
+    })();
+    let restored = set_foreign_keys(conn, true);
+    match (result, restored) {
+        (Ok(()), Ok(())) => Ok(()),
+        (Err(error), _) => Err(error),
+        (Ok(()), Err(error)) => Err(error),
+    }
+}
+
+fn rebuild_legacy_tracks(conn: &mut Connection, old_cols: &[String]) -> DbResult<()> {
+    let had_fts = table_exists(conn, "tracks_fts")?;
+    let copied: Vec<&str> = old_cols
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !NEW_TRACK_COLUMNS.contains(name) && KNOWN_TRACK_COLUMNS.contains(name))
+        .collect();
+    if !copied.contains(&"id") || !copied.contains(&"path") {
+        return Err(DatabaseError::invalid_input(
+            "legacy tracks table is missing required id or path column",
+        ));
+    }
+    let quoted = copied
+        .iter()
+        .map(|col| quote_ident(col))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let insert_sql = format!(
+        r#"INSERT INTO "tracks_new" ({quoted}, "track_key") SELECT {quoted}, 'file:' || "path" FROM "tracks""#
+    );
+    let create_sql = format!(r#"CREATE TABLE "tracks_new" ({CREATE_TRACKS_COLUMNS_SQL})"#);
+    run_with_foreign_keys_off(conn, |tx| {
+        exec(tx, r#"DROP TRIGGER IF EXISTS "tracks_fts_ai""#)?;
+        exec(tx, r#"DROP TRIGGER IF EXISTS "tracks_fts_ad""#)?;
+        exec(tx, r#"DROP TRIGGER IF EXISTS "tracks_fts_au""#)?;
+        exec(tx, r#"DROP TABLE IF EXISTS "tracks_new""#)?;
+        exec(tx, &create_sql)?;
+        exec(tx, &insert_sql)?;
+        exec(tx, r#"DROP TABLE "tracks""#)?;
+        exec(tx, r#"ALTER TABLE "tracks_new" RENAME TO "tracks""#)?;
+        if had_fts {
+            for stmt in FTS_SCHEMA.iter().skip(1) {
+                exec(tx, stmt)?;
+            }
+        }
+        Ok(())
+    })
+}
+
+/// v4 added the single-column sort indexes and the covering membership index, and dropped
+/// [`DROPPED_INDEXES`].
+pub const CURRENT_SCHEMA_VERSION: i32 = 4;
+
+fn ensure_missing_columns(
+    conn: &Connection,
+    table: &str,
+    existing_cols: &[String],
+    columns: &[&str],
+    definition_sql: &str,
+) -> DbResult<()> {
+    let quoted_table = quote_ident(table);
+    for &column in columns {
+        if !existing_cols.iter().any(|name| name == column) {
+            let sql = format!(
+                "ALTER TABLE {quoted_table} ADD COLUMN {} {definition_sql}",
+                quote_ident(column)
+            );
+            exec(conn, &sql)?;
+        }
+    }
+    Ok(())
+}
+
+fn foreign_key_matches(
+    conn: &Connection,
+    table: &str,
+    ref_table: &str,
+    on_delete: &str,
+) -> DbResult<bool> {
+    let sql = format!("PRAGMA foreign_key_list({})", quote_ident(table));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map((), |row| {
+        Ok((
+            row.get::<_, String>("table")?,
+            row.get::<_, String>("on_delete")?,
+        ))
+    })?;
+    for row in rows {
+        let (fk_table, fk_on_delete) = row?;
+        if fk_table == ref_table && fk_on_delete.eq_ignore_ascii_case(on_delete) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn rebuild_legacy_conversations_if_needed(conn: &mut Connection) -> DbResult<()> {
+    if foreign_key_matches(conn, "conversations", "worklists", "SET NULL")? {
+        return Ok(());
+    }
+    run_with_foreign_keys_off(conn, |tx| {
+        exec(tx, r#"DROP TABLE IF EXISTS "conversations_new""#)?;
+        exec(
+            tx,
+            r#"CREATE TABLE "conversations_new" (
+      "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+      "provider_id" INTEGER NOT NULL,
+      "model" TEXT NOT NULL,
+      "title" TEXT,
+      "worklist_id" INTEGER REFERENCES "worklists"("id") ON DELETE SET NULL,
+      "created_at" TEXT NOT NULL
+    )"#,
+        )?;
+        let existing = get_table_columns(tx, "conversations")?;
+        if existing.iter().any(|name| name == "worklist_id") {
+            exec(
+                tx,
+                r#"INSERT INTO "conversations_new" ("id", "provider_id", "model", "title", "worklist_id", "created_at")
+        SELECT "id", "provider_id", "model", "title", "worklist_id", "created_at" FROM "conversations""#,
+            )?;
+        } else {
+            exec(
+                tx,
+                r#"INSERT INTO "conversations_new" ("id", "provider_id", "model", "title", "worklist_id", "created_at")
+        SELECT "id", "provider_id", "model", "title", NULL, "created_at" FROM "conversations""#,
+            )?;
+        }
+        exec(tx, r#"DROP TABLE "conversations""#)?;
+        exec(
+            tx,
+            r#"ALTER TABLE "conversations_new" RENAME TO "conversations""#,
+        )?;
+        Ok(())
+    })
+}
+
+fn rebuild_legacy_messages_if_needed(conn: &mut Connection) -> DbResult<()> {
+    if foreign_key_matches(conn, "messages", "conversations", "CASCADE")? {
+        return Ok(());
+    }
+    run_with_foreign_keys_off(conn, |tx| {
+        exec(tx, r#"DROP TABLE IF EXISTS "messages_new""#)?;
+        exec(
+            tx,
+            r#"CREATE TABLE "messages_new" (
+      "id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+      "conversation_id" INTEGER NOT NULL REFERENCES "conversations"("id") ON DELETE CASCADE,
+      "role" TEXT NOT NULL,
+      "message" TEXT NOT NULL,
+      "created_at" TEXT NOT NULL
+    )"#,
+        )?;
+        exec(
+            tx,
+            r#"INSERT INTO "messages_new" ("id", "conversation_id", "role", "message", "created_at")
+      SELECT "m"."id", "m"."conversation_id", "m"."role", "m"."message", "m"."created_at"
+      FROM "messages" "m"
+      WHERE EXISTS (SELECT 1 FROM "conversations" "c" WHERE "c"."id" = "m"."conversation_id")"#,
+        )?;
+        exec(tx, r#"DROP TABLE "messages""#)?;
+        exec(tx, r#"ALTER TABLE "messages_new" RENAME TO "messages""#)?;
+        Ok(())
+    })
+}
+
+pub fn run_schema_migrations(conn: &mut Connection) -> DbResult<()> {
+    let user_version: i32 = conn.query_row("PRAGMA user_version", (), |row| row.get(0))?;
+    if user_version >= CURRENT_SCHEMA_VERSION {
+        tracing::debug!(user_version, "schema already up to date");
+        return Ok(());
+    }
+    tracing::debug!(user_version, "running schema migrations");
+    if table_exists(conn, "tracks")? {
+        let cols = get_table_columns(conn, "tracks")?;
+        if !cols.iter().any(|name| name == "track_key") {
+            rebuild_legacy_tracks(conn, &cols)?;
+        } else {
+            ensure_missing_columns(
+                conn,
+                "tracks",
+                &cols,
+                &[
+                    "artist_key",
+                    "artist_spelling",
+                    "artist_spelling_fold",
+                    "album_fold",
+                    "group_artist_fold",
+                    "album_key",
+                    "album_id",
+                    "artist_id",
+                    "cover_hash",
+                ],
+                "TEXT",
+            )?;
+        }
+    }
+
+    if table_exists(conn, "edit_batches")? && table_exists(conn, "edit_items")? {
+        exec(
+            conn,
+            r#"
+      UPDATE "edit_batches"
+      SET "source" = CASE
+        WHEN (SELECT COUNT(*) FROM "edit_items" WHERE "edit_items"."batch_id" = "edit_batches"."id") > 1
+          THEN 'ui_batch'
+        ELSE 'ui_single'
+      END
+      WHERE "source" = 'ui'
+    "#,
+        )?;
+    }
+
+    for ddl in CORE_TABLES_DDL {
+        exec(conn, ddl)?;
+    }
+
+    rebuild_legacy_conversations_if_needed(conn)?;
+    rebuild_legacy_messages_if_needed(conn)?;
+
+    let had_fts = table_exists(conn, "tracks_fts")?;
+    if had_fts {
+        let au_sql: Option<String> = conn
+            .query_row(
+                "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'tracks_fts_au' LIMIT 1",
+                (),
+                |row| row.get(0),
+            )
+            .optional()?;
+        if au_sql
+            .as_deref()
+            .is_some_and(|sql| !sql.contains("AFTER UPDATE OF"))
+        {
+            exec(conn, r#"DROP TRIGGER IF EXISTS "tracks_fts_au""#)?;
+        }
+    }
+    for stmt in FTS_SCHEMA {
+        exec(conn, stmt)?;
+    }
+    if !had_fts {
+        exec(
+            conn,
+            r#"INSERT INTO "tracks_fts"("tracks_fts") VALUES('rebuild')"#,
+        )?;
+    }
+
+    for index_sql in LIBRARY_INDEXES_DDL {
+        exec(conn, index_sql)?;
+    }
+    for name in DROPPED_INDEXES {
+        exec(conn, &format!("DROP INDEX IF EXISTS {}", quote_ident(name)))?;
+    }
+    conn.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+    Ok(())
+}
+
+pub fn ensure_default_worklist(conn: &mut Connection) -> DbResult<i64> {
+    if let Some(id) = conn
+        .query_row(
+            r#"SELECT "id" FROM "worklists" WHERE "is_default" = 1 ORDER BY "position" ASC, "id" ASC LIMIT 1"#,
+            (),
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()?
+    {
+        return Ok(id);
+    }
+
+    let tx = conn.transaction()?;
+    let existing: Option<i64> = tx
+        .query_row(
+            r#"SELECT "id" FROM "worklists" WHERE "is_default" = 1 ORDER BY "position" ASC, "id" ASC LIMIT 1"#,
+            (),
+            |row| row.get(0),
+        )
+        .optional()?;
+    let default_id = if let Some(id) = existing {
+        id
+    } else {
+        let first: Option<i64> = tx
+            .query_row(
+                r#"SELECT "id" FROM "worklists" ORDER BY "position" ASC, "id" ASC LIMIT 1"#,
+                (),
+                |row| row.get(0),
+            )
+            .optional()?;
+        if let Some(id) = first {
+            id
+        } else {
+            let now = now_iso();
+            tx.execute(
+                r#"INSERT INTO "worklists" ("name", "position", "is_default", "created_at", "updated_at") VALUES (?1, 0, 1, ?2, ?3)"#,
+                (DEFAULT_WORKLIST_NAME, &now, &now),
+            )?;
+            let id = tx.last_insert_rowid();
+            let unlinked: i64 = tx.query_row(
+                r#"SELECT COUNT(*) AS "cnt" FROM "tracks" WHERE NOT EXISTS (SELECT 1 FROM "worklist_tracks" "wt" WHERE "wt"."track_id" = "tracks"."id")"#,
+                (),
+                |row| row.get(0),
+            )?;
+            if unlinked > 0 {
+                tx.execute(
+                    r#"INSERT INTO "worklist_tracks" ("worklist_id", "track_id", "position", "added_at")
+                       SELECT ?1, "tracks"."id", ROW_NUMBER() OVER (ORDER BY "tracks"."id" ASC) - 1, ?2
+                       FROM "tracks"
+                       WHERE NOT EXISTS (SELECT 1 FROM "worklist_tracks" "wt" WHERE "wt"."track_id" = "tracks"."id")
+                       ORDER BY "tracks"."id" ASC"#,
+                    (id, &now),
+                )?;
+            }
+            id
+        }
+    };
+    tx.commit()?;
+    Ok(default_id)
+}

@@ -1,0 +1,280 @@
+name: Bundle
+
+# Manual only: builds native desktop packages and uploads them as workflow
+# artifacts. It never creates a release or publishes anything, and it never runs
+# for a fork (workflow_dispatch only).
+#
+# mm-audio and mm-media resolve bundled sidecars relative to current_exe() at
+# <exe_dir>/resources/binaries/<tool>-<triple>[.exe], and also under
+# MM_RESOURCES_PATH/binaries/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundle-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sidecars:
+    name: sidecars
+    uses: ./.github/workflows/ffmpeg.yml
+    permissions:
+      contents: read
+
+  macos:
+    name: bundle (aarch64-apple-darwin)
+    needs: sidecars
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      TRIPLE: aarch64-apple-darwin
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install native build dependencies
+        run: |
+          set -euo pipefail
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v ninja >/dev/null 2>&1 || brew install ninja
+
+      - name: Fetch FFmpeg sidecars
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg-${{ env.TRIPLE }}
+          path: resources/binaries
+
+      - name: Make sidecars executable
+        run: |
+          set -euo pipefail
+          chmod +x resources/binaries/ffmpeg-* resources/binaries/ffprobe-*
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Assemble Music Manage.app and disk image
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          app="release/macos/Music Manage.app"
+          rm -rf "$app"
+          mkdir -p \
+            "$app/Contents/MacOS/resources" \
+            "$app/Contents/Resources/binaries" \
+            "$app/Contents/Resources/scripts/build-ffmpeg"
+          cp target/release/music-manage "$app/Contents/MacOS/music-manage"
+          chmod +x "$app/Contents/MacOS/music-manage"
+          cp resources/icons/icon.icns "$app/Contents/Resources/icon.icns"
+          cp -R resources/binaries/. "$app/Contents/Resources/binaries/"
+          chmod +x "$app/Contents/Resources/binaries"/ffmpeg-* "$app/Contents/Resources/binaries"/ffprobe-*
+          # The link sits in Contents/MacOS/resources/, so Contents/Resources is two levels up.
+          ln -s ../../Resources/binaries "$app/Contents/MacOS/resources/binaries"
+          cp -R assets/skills "$app/Contents/Resources/skills"
+          cp -R licenses "$app/Contents/Resources/licenses"
+          cp CC0-1.0.txt PUBLIC-DOMAIN.md "$app/Contents/Resources/"
+          cp scripts/build-ffmpeg/build.sh \
+            scripts/build-ffmpeg/build-windows.sh \
+            scripts/build-ffmpeg/versions.env \
+            "$app/Contents/Resources/scripts/build-ffmpeg/"
+          cp -R scripts/build-ffmpeg/LICENSES "$app/Contents/Resources/scripts/build-ffmpeg/LICENSES"
+          # Indented YAML would swallow a heredoc terminator, so write the plist in Python.
+          APP_PLIST="$app/Contents/Info.plist" python3 -c 'import os, textwrap; from pathlib import Path; Path(os.environ["APP_PLIST"]).write_text(textwrap.dedent("""
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key>
+            <string>Music Manage</string>
+            <key>CFBundleDisplayName</key>
+            <string>Music Manage</string>
+            <key>CFBundleIdentifier</key>
+            <string>dev.musicmanage.desktop</string>
+            <key>CFBundleExecutable</key>
+            <string>music-manage</string>
+            <key>CFBundleIconFile</key>
+            <string>icon.icns</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleInfoDictionaryVersion</key>
+            <string>6.0</string>
+            <key>CFBundleShortVersionString</key>
+            <string>0.1.0</string>
+            <key>CFBundleVersion</key>
+            <string>0.1.0</string>
+            <key>LSMinimumSystemVersion</key>
+            <string>13.0</string>
+            <key>NSHighResolutionCapable</key>
+            <true/>
+          </dict>
+          </plist>
+          """).lstrip())'
+
+          if [ -n "${CSC_LINK:-}" ] && [ -n "${CSC_KEY_PASSWORD:-}" ]; then
+            keychain="${RUNNER_TEMP}/signing.keychain-db"
+            p12="${RUNNER_TEMP}/certificate.p12"
+            printf '%s' "$CSC_LINK" | base64 -D > "$p12"
+            security create-keychain -p "" "$keychain"
+            security set-keychain-settings -lut 21600 "$keychain"
+            security unlock-keychain -p "" "$keychain"
+            security import "$p12" -k "$keychain" -P "$CSC_KEY_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s -k "" "$keychain"
+            identity="$(security find-identity -v -p codesigning "$keychain" | awk -F '"' '/Developer ID Application/{print $2; exit}')"
+            if [ -z "$identity" ]; then
+              echo "::error::Signing secrets are set, but no Developer ID Application identity was found"
+              exit 1
+            fi
+            for bin in "$app/Contents/Resources/binaries"/ffmpeg-* "$app/Contents/Resources/binaries"/ffprobe-*; do
+              codesign --force --options runtime --sign "$identity" --keychain "$keychain" "$bin"
+            done
+            codesign --force --deep --options runtime --sign "$identity" --keychain "$keychain" "$app"
+          else
+            echo "No signing secrets; leaving the app unsigned."
+          fi
+
+          hdiutil create \
+            -volname "Music Manage" \
+            -srcfolder "$app" \
+            -ov \
+            -format UDZO \
+            "release/music-manage-${TRIPLE}.dmg"
+
+      - name: Upload macOS bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ env.TRIPLE }}
+          path: release/music-manage-${{ env.TRIPLE }}.dmg
+          if-no-files-found: error
+
+  windows:
+    name: bundle (x86_64-pc-windows-msvc)
+    needs: sidecars
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      TRIPLE: x86_64-pc-windows-msvc
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install native build dependencies
+        run: |
+          set -euo pipefail
+          choco install -y cmake ninja
+          echo "/c/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Fetch FFmpeg sidecars
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ffmpeg-${{ env.TRIPLE }}
+          path: resources/binaries
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Stage Windows folder and zip
+        run: |
+          set -euo pipefail
+          stage="release/music-manage-${TRIPLE}"
+          rm -rf "$stage"
+          mkdir -p \
+            "$stage/assets" \
+            "$stage/resources/binaries" \
+            "$stage/resources/icons" \
+            "$stage/scripts/build-ffmpeg"
+          cp target/release/music-manage.exe "$stage/music-manage.exe"
+          cp -R resources/binaries/. "$stage/resources/binaries/"
+          cp resources/icons/icon.ico "$stage/resources/icons/icon.ico"
+          cp -R assets/skills "$stage/assets/skills"
+          cp -R licenses "$stage/licenses"
+          cp CC0-1.0.txt PUBLIC-DOMAIN.md "$stage/"
+          cp scripts/build-ffmpeg/build.sh \
+            scripts/build-ffmpeg/build-windows.sh \
+            scripts/build-ffmpeg/versions.env \
+            "$stage/scripts/build-ffmpeg/"
+          cp -R scripts/build-ffmpeg/LICENSES "$stage/scripts/build-ffmpeg/LICENSES"
+          powershell.exe -NoProfile -Command "Compress-Archive -Path 'release/music-manage-${TRIPLE}' -DestinationPath 'release/music-manage-${TRIPLE}.zip' -Force"
+
+      - name: Upload Windows bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ env.TRIPLE }}
+          path: release/music-manage-${{ env.TRIPLE }}.zip
+          if-no-files-found: error
+
+  linux:
+    name: bundle (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TRIPLE: x86_64-unknown-linux-gnu
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install native build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libasound2-dev \
+            libfontconfig1-dev \
+            libfreetype-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev \
+            libxcb1-dev \
+            libx11-dev \
+            libwayland-dev
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Stage Linux folder and archive
+        run: |
+          set -euo pipefail
+          stage="release/music-manage-${TRIPLE}"
+          rm -rf "$stage"
+          mkdir -p \
+            "$stage/assets" \
+            "$stage/resources" \
+            "$stage/scripts/build-ffmpeg"
+          cp target/release/music-manage "$stage/music-manage"
+          chmod +x "$stage/music-manage"
+          cp -R resources/icons "$stage/resources/icons"
+          cp -R assets/skills "$stage/assets/skills"
+          cp -R licenses "$stage/licenses"
+          cp CC0-1.0.txt PUBLIC-DOMAIN.md "$stage/"
+          cp scripts/build-ffmpeg/build.sh \
+            scripts/build-ffmpeg/build-windows.sh \
+            scripts/build-ffmpeg/versions.env \
+            "$stage/scripts/build-ffmpeg/"
+          cp -R scripts/build-ffmpeg/LICENSES "$stage/scripts/build-ffmpeg/LICENSES"
+          tar -czf "release/music-manage-${TRIPLE}.tar.gz" -C release "music-manage-${TRIPLE}"
+
+      - name: Upload Linux bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle-${{ env.TRIPLE }}
+          path: release/music-manage-${{ env.TRIPLE }}.tar.gz
+          if-no-files-found: error

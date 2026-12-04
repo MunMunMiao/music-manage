@@ -1,0 +1,35 @@
+#![forbid(unsafe_code)]
+//! GPUI desktop workbench shell.
+
+pub mod actions;
+pub mod app;
+mod cover;
+pub mod dialogs;
+pub mod dock;
+pub mod layout;
+pub mod library;
+pub mod menu;
+mod plugins;
+pub mod settings;
+pub mod shell_bridge;
+pub mod state;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
+#[cfg(any(test, feature = "test-support"))]
+pub mod ui_tree_audit;
+
+pub use app::{AppRootView, GpuiShellRuntime};
+pub use state::WorkbenchState;
+
+/// Crate name marker so the workspace member links its dependencies.
+pub const CRATE_NAME: &str = "mm-ui";
+
+/// Install the optional inspector after `gpui_kit::init` and before opening windows.
+pub fn init_devtools(_cx: &mut gpui_kit::App) {
+    #[cfg(all(feature = "devtools", not(feature = "gpui-fast")))]
+    // Kit already binds ToggleInspector. Both actions toggle the same window inspector.
+    gpui_devtools::init_with(gpui_devtools::Config::default().key_binding(None), _cx);
+}
+
+#[cfg(test)]
+mod tests;

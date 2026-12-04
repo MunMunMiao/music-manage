@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "coverViewer.command.open": "Open Cover Viewer",
+  "coverViewer.empty": "No cover art",
+  "coverViewer.loading": "Loading cover…",
+  "coverViewer.menu.view": "View Cover",
+  "coverViewer.name": "Cover Viewer",
+  "coverViewer.tab.count": "{count} tracks",
+  "coverViewer.tab.following": "♪ Cover",
+  "coverViewer.untitled": "Untitled"
+}

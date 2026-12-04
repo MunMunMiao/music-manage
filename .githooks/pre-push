@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Repository pre-push hook: the hook it replaced (with the same ref list on stdin), then the lint
+# gate (`guardrails.sh --lint`: every Clippy configuration, the Windows target and cargo-machete).
+# Tests run in CI and in `guardrails.sh --full`.
+set -euo pipefail
+
+refs="$(mktemp)"
+trap 'rm -f "$refs"' EXIT
+cat > "$refs"
+"$(dirname "$0")/run-chained" pre-push "$@" < "$refs"
+cd "$(git rev-parse --show-toplevel)"
+if command -v nice >/dev/null 2>&1; then
+  nice -n 10 bash scripts/guardrails.sh --lint
+else
+  bash scripts/guardrails.sh --lint
+fi

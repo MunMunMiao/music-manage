@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Repository hooks own `core.hooksPath`; this one only runs the pre-rebase hook they replaced.
+exec "$(dirname "$0")/run-chained" pre-rebase "$@"

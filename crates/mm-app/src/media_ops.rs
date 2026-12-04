@@ -1,0 +1,449 @@
+//! [`LibraryToolMediaOps`] backed by the media crate and the cover cache.
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+
+use mm_ai::{BoxFuture, LibraryToolMediaOps};
+use mm_audio::CoverCache;
+use mm_core::{
+    ApplyEditsResult, EditSource, InvocationMetricsRegistry, MetricOp, ScanReport, TrackEditPlan,
+    TranscodeStartParams, TranscodeTracksResult, UndoBatchResult,
+};
+use mm_db::LibraryDatabase;
+use mm_media::scope::{ScopeError, load_tracks_in_worklist};
+use mm_media::{
+    ApplyEditsRequest, ScanError, ScanOptions, TranscodeError, TranscodeTracksRequest,
+    apply_track_edits, import_library_paths, scan_library_root,
+    transcode_loaded_tracks_with_progress, undo_edit_batch,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MediaOperation {
+    Scan,
+    Import,
+    Transcode,
+    Edit,
+    Cover,
+    BatchEdit,
+    Undo,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum MediaPhase {
+    Started,
+    Processing,
+    Finished,
+    Cancelled,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaProgress {
+    pub operation_id: String,
+    pub operation: MediaOperation,
+    pub phase: MediaPhase,
+    pub processed: i64,
+    pub total: i64,
+    pub added: i64,
+    pub updated: i64,
+    pub completed: i64,
+    pub skipped: i64,
+    pub failed: i64,
+    pub current_dir: Option<String>,
+}
+
+impl MediaOperation {
+    pub(crate) const fn metric_op(self) -> MetricOp {
+        match self {
+            Self::Scan => MetricOp::MediaScan,
+            Self::Import => MetricOp::MediaImport,
+            Self::Transcode => MetricOp::MediaTranscode,
+            Self::Edit => MetricOp::MediaEdit,
+            Self::Cover => MetricOp::MediaCover,
+            Self::BatchEdit => MetricOp::MediaBatchEdit,
+            Self::Undo => MetricOp::MediaUndo,
+        }
+    }
+}
+
+pub(crate) struct MediaOperations {
+    active: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    events: tokio::sync::broadcast::Sender<MediaProgress>,
+    telemetry: Arc<InvocationMetricsRegistry>,
+}
+
+impl MediaOperations {
+    pub(crate) fn new(telemetry: Arc<InvocationMetricsRegistry>) -> Self {
+        Self {
+            active: Mutex::default(),
+            events: tokio::sync::broadcast::channel(256).0,
+            telemetry,
+        }
+    }
+
+    pub(crate) fn subscribe(&self) -> tokio::sync::broadcast::Receiver<MediaProgress> {
+        self.events.subscribe()
+    }
+
+    pub(crate) fn cancel(&self, id: &str) -> bool {
+        let active = self.active.lock().expect("media operations");
+        if let Some(operation) = active.get(id) {
+            operation.store(true, Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub(crate) fn cancel_all(&self) {
+        for operation in self.active.lock().expect("media operations").values() {
+            operation.store(true, Ordering::Relaxed);
+        }
+    }
+
+    fn begin(
+        &self,
+        operation: MediaOperation,
+        total: i64,
+        cancellable: bool,
+    ) -> ActiveMediaOperation<'_> {
+        let operation_id = uuid::Uuid::new_v4().to_string();
+        let cancel = Arc::new(AtomicBool::new(false));
+        if cancellable {
+            self.active
+                .lock()
+                .expect("media operations")
+                .insert(operation_id.clone(), cancel.clone());
+        }
+        let progress = MediaProgress {
+            operation_id,
+            operation,
+            phase: MediaPhase::Started,
+            processed: 0,
+            total,
+            added: 0,
+            updated: 0,
+            completed: 0,
+            skipped: 0,
+            failed: 0,
+            current_dir: None,
+        };
+        let _ = self.events.send(progress.clone());
+        ActiveMediaOperation {
+            manager: self,
+            progress,
+            cancel,
+        }
+    }
+
+    pub(crate) async fn scan(
+        &self,
+        db: &LibraryDatabase,
+        root: Option<&Path>,
+        paths: &[PathBuf],
+        worklist_id: Option<i64>,
+        full: bool,
+    ) -> Result<ScanReport, ScanError> {
+        let operation = if root.is_some() {
+            MediaOperation::Scan
+        } else {
+            MediaOperation::Import
+        };
+        let metric_span = self.telemetry.begin_op(operation.metric_op());
+        let mut run = self.begin(operation, 0, true);
+        let initial = run.progress.clone();
+        let events = self.events.clone();
+        let options = ScanOptions {
+            worklist_id,
+            full,
+            cancel: Some(run.cancel.clone()),
+            on_progress: Some(Arc::new(move |progress| {
+                let _ = events.send(MediaProgress {
+                    phase: MediaPhase::Processing,
+                    processed: progress.processed,
+                    total: progress.total,
+                    added: progress.added,
+                    updated: progress.updated,
+                    skipped: progress.skipped,
+                    failed: progress.failed,
+                    current_dir: progress.current_dir,
+                    ..initial.clone()
+                });
+            })),
+            ..ScanOptions::default()
+        };
+        let result = match root {
+            Some(root) => scan_library_root(db, root, &options).await,
+            None => import_library_paths(db, paths, &options).await,
+        };
+        match &result {
+            Ok(report) => {
+                run.progress.total = report.total_files;
+                run.progress.added = report.added;
+                run.progress.updated = report.updated;
+                run.progress.skipped = report.skipped;
+                run.progress.failed = report.failed;
+                run.progress.processed = if report.cancelled {
+                    (report.added + report.updated + report.skipped + report.failed)
+                        .min(report.total_files)
+                } else {
+                    report.total_files
+                };
+                run.progress.phase = if report.cancelled {
+                    MediaPhase::Cancelled
+                } else {
+                    MediaPhase::Finished
+                };
+            }
+            Err(_) => run.progress.phase = MediaPhase::Failed,
+        }
+        metric_span.finish_result(&result);
+        result
+    }
+
+    pub(crate) async fn transcode(
+        &self,
+        db: &LibraryDatabase,
+        params: &TranscodeStartParams,
+    ) -> Result<TranscodeTracksResult, TranscodeError> {
+        let metric_span = self.telemetry.begin_op(MetricOp::MediaTranscode);
+        let result = self.transcode_inner(db, params).await;
+        metric_span.finish_result(&result);
+        result
+    }
+
+    async fn transcode_inner(
+        &self,
+        db: &LibraryDatabase,
+        params: &TranscodeStartParams,
+    ) -> Result<TranscodeTracksResult, TranscodeError> {
+        let loaded = {
+            // Up to a whole worklist of rows: load them on the blocking pool.
+            let (db, worklist_id, track_ids) =
+                (db.clone(), params.worklist_id, params.track_ids.clone());
+            tokio::task::spawn_blocking(move || {
+                load_tracks_in_worklist(&db, worklist_id, &track_ids)
+            })
+            .await
+            .map_err(|error| TranscodeError::io(format!("Transcode track load failed: {error}")))?
+        };
+        let tracks = loaded.map_err(|error| match error {
+            ScopeError::Empty => TranscodeError::invalid_input("trackIds must not be empty"),
+            ScopeError::MissingTracks => {
+                TranscodeError::io("One or more requested tracks do not exist in library")
+            }
+            ScopeError::NotMember {
+                track_id,
+                worklist_id,
+            } => TranscodeError::io(format!("Track {track_id} is not in worklist {worklist_id}")),
+            ScopeError::Database(error) => TranscodeError::from(error),
+        })?;
+        let mut run = self.begin(MediaOperation::Transcode, tracks.len() as i64, true);
+        let request = TranscodeTracksRequest {
+            worklist_id: params.worklist_id,
+            track_ids: params.track_ids.clone(),
+            dest_dir: params.dest_dir.as_ref().map(PathBuf::from),
+            preset_id: params.preset_id,
+            cancel: Some(Arc::clone(&run.cancel)),
+        };
+        let (result, cancelled) =
+            transcode_loaded_tracks_with_progress(tracks, &request, |update| {
+                if !update.finished_item {
+                    return;
+                }
+                run.progress.completed = update.completed as i64;
+                run.progress.skipped = update.skipped as i64;
+                run.progress.failed = update.failed as i64;
+                run.progress.processed = update.processed as i64;
+                run.progress.phase = MediaPhase::Processing;
+                let _ = self.events.send(run.progress.clone());
+            })
+            .await?;
+        // Close the cancellation window under the same lock used by cancel().
+        self.active
+            .lock()
+            .expect("media operations")
+            .remove(&run.progress.operation_id);
+        if cancelled || run.cancel.load(Ordering::Relaxed) {
+            run.progress.phase = MediaPhase::Cancelled;
+            return Err(TranscodeError::cancelled("Batch transcode aborted"));
+        }
+        run.progress.phase = MediaPhase::Finished;
+        Ok(result)
+    }
+
+    pub(crate) async fn observe_mutation<T, E>(
+        &self,
+        operation: MediaOperation,
+        total: i64,
+        future: impl Future<Output = Result<T, E>>,
+        outcomes: impl FnOnce(&T) -> (i64, i64, i64),
+    ) -> Result<T, E> {
+        let metric_span = self.telemetry.begin_op(operation.metric_op());
+        let mut run = self.begin(operation, total, false);
+        let result = future.await;
+        match &result {
+            Ok(report) => {
+                let (completed, skipped, failed) = outcomes(report);
+                run.progress.processed = completed + skipped + failed;
+                run.progress.total = total.max(run.progress.processed);
+                run.progress.completed = completed;
+                run.progress.skipped = skipped;
+                run.progress.failed = failed;
+                run.progress.phase = MediaPhase::Finished;
+            }
+            Err(_) => run.progress.phase = MediaPhase::Failed,
+        }
+        metric_span.finish_result(&result);
+        result
+    }
+}
+
+pub(crate) fn edit_outcomes(total: i64, result: &ApplyEditsResult) -> (i64, i64, i64) {
+    let completed = result.updated_track_ids.len() as i64;
+    (completed, total.saturating_sub(completed).max(0), 0)
+}
+
+pub(crate) fn undo_outcomes(result: &UndoBatchResult) -> (i64, i64, i64) {
+    (result.restored_track_ids.len() as i64, 0, 0)
+}
+
+struct ActiveMediaOperation<'a> {
+    manager: &'a MediaOperations,
+    progress: MediaProgress,
+    cancel: Arc<AtomicBool>,
+}
+
+impl Drop for ActiveMediaOperation<'_> {
+    fn drop(&mut self) {
+        let cancellable = self
+            .manager
+            .active
+            .lock()
+            .expect("media operations")
+            .remove(&self.progress.operation_id)
+            .is_some();
+        if matches!(
+            self.progress.phase,
+            MediaPhase::Started | MediaPhase::Processing
+        ) {
+            self.cancel.store(true, Ordering::Relaxed);
+            self.progress.phase = if cancellable {
+                MediaPhase::Cancelled
+            } else {
+                MediaPhase::Failed
+            };
+        }
+        let _ = self.manager.events.send(self.progress.clone());
+    }
+}
+
+/// Media mutations the agent tools are allowed to perform.
+pub struct AppMediaOps {
+    pub db: LibraryDatabase,
+    pub data_dir: PathBuf,
+    pub cover_cache: CoverCache,
+    pub(crate) operations: Arc<MediaOperations>,
+}
+
+impl std::fmt::Debug for AppMediaOps {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("AppMediaOps")
+            .finish_non_exhaustive()
+    }
+}
+
+impl LibraryToolMediaOps for AppMediaOps {
+    fn apply_track_edits<'a>(
+        &'a self,
+        summary: &'a str,
+        edits: &'a [TrackEditPlan],
+    ) -> BoxFuture<'a, Result<ApplyEditsResult, String>> {
+        Box::pin(async move {
+            let total = edits.len() as i64;
+            let request = ApplyEditsRequest {
+                source: EditSource::Agent,
+                summary: summary.to_owned(),
+                data_dir: self.data_dir.clone(),
+                edits: edits.to_vec(),
+            };
+            let operation = if edits
+                .iter()
+                .all(|edit| edit.fields.is_empty() && edit.cover.is_some())
+            {
+                MediaOperation::Cover
+            } else {
+                MediaOperation::Edit
+            };
+            let result = self
+                .operations
+                .observe_mutation(
+                    operation,
+                    total,
+                    apply_track_edits(&self.db, &request),
+                    |result| edit_outcomes(total, result),
+                )
+                .await
+                .map_err(|error| error.to_string())?;
+            let _ = self
+                .cover_cache
+                .invalidate_tracks(&result.updated_track_ids);
+            Ok(result)
+        })
+    }
+
+    fn undo_edit_batch<'a>(
+        &'a self,
+        batch_id: i64,
+    ) -> BoxFuture<'a, Result<UndoBatchResult, String>> {
+        Box::pin(async move {
+            let result = self
+                .operations
+                .observe_mutation(
+                    MediaOperation::Undo,
+                    0,
+                    undo_edit_batch(&self.db, batch_id),
+                    undo_outcomes,
+                )
+                .await
+                .map_err(|error| error.to_string())?;
+            let _ = self
+                .cover_cache
+                .invalidate_tracks(&result.restored_track_ids);
+            Ok(result)
+        })
+    }
+
+    fn import_library_paths<'a>(
+        &'a self,
+        paths: &'a [String],
+        worklist_id: i64,
+    ) -> BoxFuture<'a, Result<ScanReport, String>> {
+        Box::pin(async move {
+            let paths = paths.iter().map(PathBuf::from).collect::<Vec<_>>();
+            self.operations
+                .scan(&self.db, None, &paths, Some(worklist_id), false)
+                .await
+                .map_err(|error| error.to_string())
+        })
+    }
+
+    fn transcode_tracks<'a>(
+        &'a self,
+        params: &'a TranscodeStartParams,
+    ) -> BoxFuture<'a, Result<TranscodeTracksResult, String>> {
+        Box::pin(async move {
+            self.operations
+                .transcode(&self.db, params)
+                .await
+                .map_err(|error| error.to_string())
+        })
+    }
+}

@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Runs the hook these repository hooks replaced, so installing them never drops one.
+#
+# `scripts/install-git-hooks.sh` records the `core.hooksPath` that was in effect before it pointed
+# this clone at `.githooks/` (for example a global hooks directory) as `mm.chainedHooksPath`;
+# without one, Git's default `.git/hooks` is used. The hook gets the same arguments and stdin.
+#
+# usage: run-chained <hook-name> [args...]
+set -euo pipefail
+
+name="$1"
+shift
+chained="$(git config --type=path --get mm.chainedHooksPath || true)"
+if [ -z "$chained" ]; then
+  chained="$(git rev-parse --git-common-dir)/hooks"
+fi
+own="$(cd "$(dirname "$0")" && pwd -P)"
+if [ -d "$chained" ] && [ "$(cd "$chained" && pwd -P)" = "$own" ]; then
+  exit 0
+fi
+if [ -x "$chained/$name" ]; then
+  exec "$chained/$name" "$@"
+fi

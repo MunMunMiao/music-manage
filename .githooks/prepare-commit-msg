@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Repository hooks own `core.hooksPath`; this one only runs the prepare-commit-msg hook they replaced.
+exec "$(dirname "$0")/run-chained" prepare-commit-msg "$@"

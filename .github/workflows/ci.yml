@@ -1,0 +1,389 @@
+name: CI
+
+# Platform-independent checks run once; native lint and test jobs run on all three OSes.
+# Release builds run only on main. Cache warming is independent in cache-warm.yml.
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+  # The lints are defined once, in `[workspace.lints]` (Cargo.toml) and clippy.toml; Clippy only
+  # turns their warnings into errors. scripts/guardrails.sh passes the same single flag.
+  CLIPPY_FLAGS: -D warnings
+
+# dtolnay/rust-toolchain's upstream v1 tag is normalized to v1.0.0 in pin comments.
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install native build dependencies and FFmpeg (Linux)
+        uses: ./.github/actions/linux-deps
+
+      - name: Ensure Rust components
+        run: rustup component add clippy rustfmt && rustc --version && cargo --version
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          cache-bin: false
+          cache-workspace-crates: false
+          save-if: false
+
+      - name: Install cargo-deny and cargo-machete
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny@0.22.2,cargo-machete@0.10.1
+
+      # The fast guardrails run actionlint. install-action has no actionlint manifest, so the
+      # release archive is pinned by version and SHA-256.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          bin_dir="$RUNNER_TEMP/actionlint-bin"
+          mkdir -p "$bin_dir"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$bin_dir" actionlint
+          echo "$bin_dir" >> "$GITHUB_PATH"
+
+      - name: Run repository anti-drift guardrails (with self-tests)
+        run: bash scripts/guardrails.sh --selftest
+
+      - name: Check anti-drift guardrails
+        run: bash scripts/guardrails.sh
+
+      - name: Check supply chain
+        run: cargo deny check
+
+      - name: Check for unused dependencies
+        run: cargo machete
+
+      - name: Clippy (mm-ui gpui-fast + test-support)
+        run: cargo clippy -p mm-ui --all-targets --features test-support -- ${{ env.CLIPPY_FLAGS }}
+
+      - name: Clippy (mm-ui gpui-pre devtools + test-support)
+        run: cargo clippy -p mm-ui --all-targets --no-default-features --features devtools,test-support -- ${{ env.CLIPPY_FLAGS }}
+
+      - name: Rustdoc
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --no-deps --workspace
+
+      - name: Run FFmpeg sidecar build-script checks
+        run: |
+          set -euo pipefail
+          bash scripts/build-ffmpeg/tests/test-build-scripts.sh
+          bash scripts/build-ffmpeg/tests/test-configure-stamp.sh
+
+  lint:
+    name: lint (${{ matrix.os }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    env:
+      CACHE_ON_FAILURE: 'true'
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Normalize script line endings (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem scripts -Recurse -File -Include *.sh,*.env | ForEach-Object {
+            $content = [System.IO.File]::ReadAllText($_.FullName)
+            [System.IO.File]::WriteAllText($_.FullName, $content.Replace("`r`n", "`n"))
+          }
+
+      - name: Set up MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Install native build dependencies and FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v ninja >/dev/null 2>&1 || brew install ninja
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+
+      - name: Install native build dependencies and FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/linux-deps
+
+      - name: Install native build dependencies and FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install -y cmake ninja ffmpeg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+
+      - name: Ensure Rust components
+        run: rustup component add clippy rustfmt && rustc --version && cargo --version
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          cache-bin: false
+          cache-workspace-crates: false
+          cache-on-failure: true
+
+      - name: Read TagLib submodule revision
+        shell: bash
+        run: echo "TAGLIB_SHA=$(git submodule status taglib | awk '{print $1}')" >> "$GITHUB_ENV"
+
+      - name: Cache TagLib build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/taglib
+          key: ${{ runner.os }}-${{ runner.arch }}-taglib-${{ env.TAGLIB_SHA }}
+
+      - name: Clippy (workspace + strict anti-drift lints)
+        run: cargo clippy --workspace --all-targets -- ${{ env.CLIPPY_FLAGS }}
+
+      # `--all-targets` unifies dev-dependency features (gpui-kit `test-support`), so lint the
+      # shipping configuration (library and binary targets only) separately.
+      - name: Clippy (shipping targets, no dev-dependency features)
+        run: cargo clippy --workspace --lib --bins -- ${{ env.CLIPPY_FLAGS }}
+
+  test:
+    name: test (${{ matrix.os }})
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    env:
+      CACHE_ON_FAILURE: 'true'
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Normalize script line endings (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem scripts -Recurse -File -Include *.sh,*.env | ForEach-Object {
+            $content = [System.IO.File]::ReadAllText($_.FullName)
+            [System.IO.File]::WriteAllText($_.FullName, $content.Replace("`r`n", "`n"))
+          }
+
+      - name: Set up MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Install native build dependencies and FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v ninja >/dev/null 2>&1 || brew install ninja
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+
+      - name: Install native build dependencies and FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/linux-deps
+
+      - name: Install native build dependencies and FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install -y cmake ninja ffmpeg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+
+      - name: Check Rust toolchain
+        run: rustc --version && cargo --version
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          cache-bin: false
+          cache-workspace-crates: false
+          cache-on-failure: true
+
+      - name: Read TagLib submodule revision
+        shell: bash
+        run: echo "TAGLIB_SHA=$(git submodule status taglib | awk '{print $1}')" >> "$GITHUB_ENV"
+
+      - name: Cache TagLib build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: target/taglib
+          key: ${{ runner.os }}-${{ runner.arch }}-taglib-${{ env.TAGLIB_SHA }}
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-nextest@0.9.152
+
+      - name: Test workspace (nextest)
+        run: cargo nextest run --locked --workspace --profile ci -E 'not binary(=rendering)'
+
+      - name: Test plugin UI (nextest)
+        run: cargo nextest run --locked -p mm-ui --features test-support --profile ci -E 'binary(=plugins)'
+
+      - name: Doctests
+        run: cargo test --locked --doc --workspace
+
+      - name: Offscreen GPU rendering pixel probes (macOS & Linux)
+        if: runner.os != 'Windows' && hashFiles('crates/mm-ui/tests/rendering.rs') != ''
+        run: cargo test --locked -p mm-ui --features test-support --test rendering
+
+      - name: Build must not dirty the tree (macOS & Linux)
+        if: runner.os != 'Windows'
+        run: test -z "$(git status --porcelain)"
+
+      - name: Build must not dirty the tree (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (git status --porcelain) { exit 1 }
+
+  msrv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install native build dependencies and FFmpeg (Linux)
+        uses: ./.github/actions/linux-deps
+
+      - name: Read declared MSRV
+        id: msrv
+        run: |
+          cargo metadata --no-deps --format-version 1 |
+            jq -er '.packages[] | select(.name == "mm-core") | .rust_version | select(. != null) | "version=\(.)"' >> "$GITHUB_OUTPUT"
+
+      - name: Install MSRV toolchain
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1.0.0
+        with:
+          toolchain: ${{ steps.msrv.outputs.version }}
+
+      - name: Check workspace on MSRV
+        env:
+          RUSTUP_TOOLCHAIN: ${{ steps.msrv.outputs.version }}
+        run: cargo check --workspace --locked
+
+  release-build:
+    name: release-build (${{ matrix.os }})
+    if: github.ref == 'refs/heads/main'
+    needs: checks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # One platform is enough to prove the release profile still compiles; `bundle.yml` builds the
+      # real per-platform releases on demand. Three here cost ~30 minutes a push and kept pushing a
+      # macOS job into a queue that GitHub cancels after about fifteen minutes.
+      matrix:
+        os: [ubuntu-latest]
+    steps:
+      - name: Check out with TagLib submodule
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Normalize script line endings (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem scripts -Recurse -File -Include *.sh,*.env | ForEach-Object {
+            $content = [System.IO.File]::ReadAllText($_.FullName)
+            [System.IO.File]::WriteAllText($_.FullName, $content.Replace("`r`n", "`n"))
+          }
+
+      - name: Set up MSVC (Windows)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      - name: Install native build dependencies and FFmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          command -v cmake >/dev/null 2>&1 || brew install cmake
+          command -v ninja >/dev/null 2>&1 || brew install ninja
+          command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
+          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+
+      - name: Install native build dependencies and FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        uses: ./.github/actions/linux-deps
+
+      - name: Install native build dependencies and FFmpeg (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install -y cmake ninja ffmpeg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
+          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+
+      - name: Check Rust toolchain
+        run: rustc --version && cargo --version
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          cache-bin: false
+          cache-workspace-crates: false
+          save-if: false
+
+      - name: Release build
+        run: cargo build --release --locked

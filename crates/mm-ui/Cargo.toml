@@ -1,0 +1,79 @@
+[package]
+name = "mm-ui"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "GPUI desktop workbench shell and UI panes."
+
+[lib]
+name = "mm_ui"
+path = "src/lib.rs"
+
+[[bin]]
+name = "music-manage"
+path = "src/main.rs"
+
+[features]
+default = ["gpui-fast"]
+gpui-fast = ["gpui-kit/gpui-fast"]
+devtools = ["dep:gpui-devtools", "gpui-kit/inspector", "gpui-kit/profiler"]
+test-support = ["gpui-kit/test-support", "mm-app/test-support", "mm-ui-kit/test-support", "mm-plugin-chat/test-support", "mm-plugin-cover-viewer/test-support", "mm-plugin-properties/test-support", "mm-plugin-transcode/test-support", "dep:tempfile"]
+
+[[test]]
+name = "plugins"
+path = "tests/plugins.rs"
+required-features = ["test-support"]
+
+[[test]]
+name = "rendering"
+path = "tests/rendering.rs"
+harness = false
+required-features = ["test-support"]
+
+[[example]]
+name = "playground"
+path = "examples/playground.rs"
+required-features = ["test-support"]
+
+[dependencies]
+mm-core.workspace = true
+mm-i18n.workspace = true
+mm-ui-kit.workspace = true
+mm-plugin-api.workspace = true
+mm-plugin-chat.workspace = true
+mm-plugin-cover-viewer.workspace = true
+mm-plugin-properties.workspace = true
+mm-plugin-transcode.workspace = true
+mm-app.workspace = true
+mm-audio.workspace = true
+mm-db.workspace = true
+mm-media.workspace = true
+gpui-kit.workspace = true
+gpui-devtools = { workspace = true, optional = true }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rfd.workspace = true
+futures.workspace = true
+uuid.workspace = true
+url.workspace = true
+regex.workspace = true
+image.workspace = true
+tempfile = { workspace = true, optional = true }
+
+[dev-dependencies]
+mm-ai.workspace = true
+base64.workspace = true
+mm-secrets.workspace = true
+gpui-kit = { workspace = true, features = ["test-support"] }
+mm-ui-kit = { workspace = true, features = ["test-support"] }
+# Tests and the playground fixtures seed the library through the engine handles.
+mm-app = { workspace = true, features = ["test-support"] }
+mm-plugin-properties = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

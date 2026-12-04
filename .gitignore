@@ -1,0 +1,18 @@
+.DS_Store
+
+# Local agent/session state and generated audit dumps
+/.claude/
+/.superpowers/
+/main
+/docs/superpowers/audits/
+
+# Merged per-locale message catalogs (mm-i18n builds directly from messages/parts/*.json into OUT_DIR)
+/messages/*.json
+
+# Cargo build output
+/target/
+
+# Binary sidecars and FFmpeg build trees
+/resources/binaries/
+/scripts/build-ffmpeg/work/
+/scripts/build-ffmpeg/out/

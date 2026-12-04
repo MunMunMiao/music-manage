@@ -1,0 +1,460 @@
+//! Prompt submission, run launch and teardown, stop, and the follow-up queue.
+
+use super::*;
+
+pub(super) enum StreamNote {
+    ConversationCreated(ConversationSummary),
+    Started(String),
+    Event(AgentStreamWireEvent),
+    Failed(String),
+}
+
+#[cfg_attr(
+    not(feature = "test-support"),
+    expect(unreachable_pub, reason = "Exposed to chat integration tests")
+)]
+pub struct LocalRun {
+    pub(super) token: u64,
+    pub stream_id: Option<String>,
+    pub(super) stop_requested: Arc<AtomicBool>,
+    pub prompt: String,
+    pub(super) submitted_draft: Option<String>,
+}
+
+impl std::fmt::Debug for LocalRun {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("LocalRun").finish_non_exhaustive()
+    }
+}
+
+impl ChatView {
+    #[cfg_attr(
+        not(feature = "test-support"),
+        expect(unreachable_pub, reason = "Exposed to chat integration tests")
+    )]
+    pub fn submit_composer(&mut self, cx: &mut Context<Self>) {
+        let text = self.composer.read(cx).value().to_string();
+        self.submit_text(text, true, cx);
+    }
+
+    #[cfg_attr(
+        not(feature = "test-support"),
+        expect(unreachable_pub, reason = "Exposed to chat integration tests")
+    )]
+    pub fn submit_text(&mut self, draft: String, from_composer: bool, cx: &mut Context<Self>) {
+        if self.busy_action {
+            return;
+        }
+        let text = draft.trim().to_owned();
+        if text.is_empty() {
+            return;
+        }
+        self.running = self.app().agent_status().running_conversation_ids;
+        let streaming = self.is_streaming();
+        if streaming || self.conversation.loading_latest || self.conversation.checkpoint_pending {
+            if !streaming {
+                self.conversation.queue_ready = true;
+            }
+            self.queue_seq += 1;
+            self.conversation.queued.push(QueuedPrompt {
+                id: self.queue_seq,
+                text,
+            });
+            if from_composer {
+                self.clear_submitted_draft(cx);
+            }
+            if !streaming && !self.conversation.loading_latest {
+                self.reload_messages(false, cx);
+            }
+            cx.notify();
+            return;
+        }
+        let Some(provider) = self.effective_provider() else {
+            self.conversation.visible_error = Some(VisibleError {
+                message: self.t(cx, "agent.provider.title"),
+                details: self.t(cx, "agent.provider.body"),
+                code: "secret-missing".to_owned(),
+            });
+            self.sync_active_transcript_scroller(false, cx);
+            cx.notify();
+            return;
+        };
+        let model = self.effective_model(provider).to_owned();
+        let effort = clamped_effort(provider.kind, &model, self.chat.reasoning_effort);
+        let selected = if self.attach_selected_tracks {
+            let ids = self.selected_tracks(cx).to_vec();
+            (!ids.is_empty()).then_some(ids)
+        } else {
+            None
+        };
+        let skills =
+            (!self.chat.attached_skills.is_empty()).then(|| self.chat.attached_skills.clone());
+        let conversation_id = self.chat.conversation_id;
+        let params = AgentStreamStartParams {
+            conversation_id: conversation_id.unwrap_or_default(),
+            provider_id: Some(provider.id),
+            model: Some(model),
+            reasoning_effort: effort,
+            worklist_id: self.session_worklist().or_else(|| {
+                selected.as_ref()?;
+                self.host.services().active_worklist_id(cx)
+            }),
+            selected_track_ids: selected,
+            prompt: Some(text),
+            messages: None,
+            skill_names: skills,
+            max_tokens: Some(CONTEXT_BUDGET),
+        };
+        if from_composer && conversation_id.is_some() {
+            self.clear_submitted_draft(cx);
+        }
+        self.launch_run(params, from_composer.then_some(draft), cx);
+    }
+
+    pub(super) fn clear_submitted_draft(&mut self, cx: &mut Context<Self>) {
+        self.force_skill_picker = false;
+        self.slash_dismissed = false;
+        self.chat.draft.clear();
+        self.pending_composer = Some(String::new());
+        self.write_chat(cx);
+    }
+
+    fn launch_run(
+        &mut self,
+        mut params: AgentStreamStartParams,
+        submitted_draft: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let conversation_id = self.chat.conversation_id;
+        let create = conversation_id.is_none();
+        self.busy_action = create;
+        if create {
+            self.retry_creation = Some(params.clone());
+        }
+        let prompt = params.prompt.clone().expect("composer prompt");
+        self.conversation.optimistic_user = Some(prompt.clone());
+        self.conversation.optimistic_after_row =
+            self.conversation.rows.last().map_or(0, |row| row.id);
+        self.conversation.folded_live = None;
+        self.conversation.folded_snapshot.clear();
+        self.conversation.reducer.reset();
+        self.conversation.outcome = None;
+        self.conversation.streaming = true;
+        self.conversation.active_stream_id = None;
+        self.conversation.visible_error = None;
+        self.conversation.live_status = None;
+        self.conversation.note_live_dirty();
+        self.sync_active_transcript_scroller(false, cx);
+        if self.conversation.scroller.is_some() {
+            self.jump_to_bottom(cx);
+        }
+
+        self.run_generation += 1;
+        let token = self.run_generation;
+        let stop_requested = Arc::new(AtomicBool::new(false));
+        let previous = self.local_runs.insert(
+            conversation_id,
+            LocalRun {
+                token,
+                stream_id: None,
+                stop_requested: stop_requested.clone(),
+                prompt,
+                submitted_draft,
+            },
+        );
+        debug_assert!(previous.is_none());
+        let app = self.app();
+        let (tx, rx) = futures::channel::mpsc::unbounded();
+        let title = (!self.tab_title.trim().is_empty()).then(|| self.tab_title.clone());
+        #[cfg(any(test, feature = "test-support"))]
+        let start_gate = self.start_gate.take();
+        self.host.services().tokio(cx).spawn(async move {
+            if create {
+                let input = CreateConversationInput {
+                    provider_id: params.provider_id.expect("composer provider"),
+                    model: params.model.clone(),
+                    title,
+                    worklist_id: None,
+                };
+                match app.agent_conversation_create(input) {
+                    Ok(created) => {
+                        params.conversation_id = created.id;
+                        if tx.unbounded_send(StreamNote::ConversationCreated(created)).is_err() {
+                            return;
+                        }
+                    }
+                    Err(error) => {
+                        let _ = tx.unbounded_send(StreamNote::Failed(error.message));
+                        return;
+                    }
+                }
+            }
+            #[cfg(any(test, feature = "test-support"))]
+            if let Some(gate) = start_gate {
+                let _ = gate.await;
+            }
+            match app.start_agent_stream_with_channel(params) {
+                Ok((id, mut events)) => {
+                    if stop_requested.load(Ordering::Relaxed) {
+                        app.cancel_agent_stream(&id);
+                    }
+                    let _ = tx.unbounded_send(StreamNote::Started(id.clone()));
+                    while let Some(event) = events.recv().await {
+                        if stop_requested.load(Ordering::Relaxed)
+                            && matches!(&event, AgentStreamWireEvent::Chunk { chunk, .. }
+                                if chunk.get("type").and_then(serde_json::Value::as_str) == Some("RUN_STARTED"))
+                        {
+                            // A stream ID is available before the agent registers its cancel handle.
+                            app.cancel_agent_stream(&id);
+                        }
+                        let _ = tx.unbounded_send(StreamNote::Event(event));
+                    }
+                }
+                Err(error) => {
+                    let _ = tx.unbounded_send(StreamNote::Failed(error.message));
+                }
+            }
+        });
+        self.watch_stream(conversation_id, token, rx, cx);
+        cx.notify();
+    }
+
+    fn watch_stream(
+        &self,
+        mut conversation_id: Option<i64>,
+        token: u64,
+        mut notes: futures::channel::mpsc::UnboundedReceiver<StreamNote>,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(async move |this: WeakEntity<Self>, cx| {
+            while let Some(note) = notes.next().await {
+                let _ = this.update(cx, |pane, cx| {
+                    pane.on_stream_note(&mut conversation_id, token, note, cx);
+                });
+            }
+            let _ = this.update(cx, |pane, cx| {
+                if pane
+                    .local_runs
+                    .get(&conversation_id)
+                    .is_some_and(|run| run.token == token)
+                {
+                    let error = pane.t(cx, "agent.error.code.other");
+                    pane.on_stream_note(&mut conversation_id, token, StreamNote::Failed(error), cx);
+                }
+            });
+        })
+        .detach();
+    }
+
+    pub(super) fn finish_stream(
+        &mut self,
+        conversation_id: Option<i64>,
+        error: Option<mm_core::RpcErrorPayload>,
+        cx: &mut Context<Self>,
+    ) {
+        let locale = self.locale(cx);
+        let view = self.conversation_view(conversation_id);
+        view.reducer.apply_end(error.as_ref());
+        let outcome = view.reducer.outcome.unwrap_or(RunOutcome::Failed);
+        view.outcome = Some(outcome);
+        if outcome == RunOutcome::Failed {
+            view.visible_error = Some(if let Some(error) = &error {
+                let code = error.code.as_str();
+                VisibleError {
+                    message: friendly_code(locale, code, &error.message),
+                    details: error.to_string(),
+                    code: code.to_owned(),
+                }
+            } else {
+                reducer_error(&view.reducer, locale)
+            });
+        }
+        if let Some(live @ ChatMessage::Assistant { .. }) = view.reducer.live_message()
+            && matches!(&live, ChatMessage::Assistant { parts, usage, .. } if !parts.is_empty() || usage.is_some())
+        {
+            view.remember_run_metrics(&live);
+            view.folded_live = Some(live);
+        }
+        view.streaming = false;
+        if let Some(context) = &mut view.context_override
+            && view.active_stream_id.as_deref() == Some(&context.stream_id)
+        {
+            context.reply_tokens = view.reducer.post_compaction_tokens();
+        }
+        view.active_stream_id = None;
+        view.folded_snapshot = std::mem::take(&mut view.reducer.snapshot_prefix);
+        view.reducer.reset();
+        view.note_live_dirty();
+        view.live_status = Some(
+            mm_i18n::t(
+                locale,
+                match outcome {
+                    RunOutcome::Success => "agent.announce.completed",
+                    RunOutcome::Cancelled => "agent.status.cancelled",
+                    RunOutcome::Failed => "agent.status.failed",
+                },
+            )
+            .to_owned(),
+        );
+        view.queue_ready = outcome == RunOutcome::Success;
+        view.checkpoint_pending = conversation_id.is_some();
+        self.running = self.app().agent_status().running_conversation_ids;
+        self.sync_transcript_scroller_for(conversation_id, false, cx);
+        if let Some(id) = conversation_id {
+            self.reload_messages_for(id, false, cx);
+        }
+        self.reload_conversations(cx);
+        if outcome == RunOutcome::Success {
+            // Agent tools write through mm-ai's own repository handle, which emits no
+            // `LibraryChanged`, so a finished run always reloads.
+            self.host.services().reload_library(cx);
+        }
+        cx.notify();
+    }
+
+    pub(super) fn flush_queue(&mut self, cx: &mut Context<Self>) {
+        if !self.conversation.queue_ready
+            || self.conversation.loading_latest
+            || self.conversation.checkpoint_pending
+            || self.is_streaming()
+            || self.busy_action
+            || self.effective_provider().is_none()
+            || self.conversation.queued.is_empty()
+        {
+            return;
+        }
+        let next = self.conversation.queued.remove(0);
+        self.submit_text(next.text, false, cx);
+    }
+
+    #[cfg_attr(
+        not(feature = "test-support"),
+        expect(unreachable_pub, reason = "Exposed to chat integration tests")
+    )]
+    pub fn stop_run(&mut self, cx: &mut Context<Self>) {
+        if !self.is_streaming() {
+            return;
+        }
+        let app = self.app();
+        if let Some(run) = self.local_runs.get(&self.chat.conversation_id) {
+            run.stop_requested.store(true, Ordering::Relaxed);
+            if let Some(id) = &run.stream_id {
+                app.cancel_agent_stream(id);
+            }
+        } else if let Some(conversation_id) = self.chat.conversation_id {
+            app.agent_cancel(&ConversationIdParams { conversation_id });
+        }
+        cx.notify();
+    }
+
+    pub(super) fn can_stop(&self) -> bool {
+        self.local_runs
+            .get(&self.chat.conversation_id)
+            .map_or(!self.busy_action, |run| {
+                !run.stop_requested.load(Ordering::Relaxed)
+            })
+    }
+
+    pub(crate) fn edit_queued(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some(index) = self
+            .conversation
+            .queued
+            .iter()
+            .position(|item| item.id == id)
+        {
+            let item = self.conversation.queued.remove(index);
+            self.chat.draft = item.text.clone();
+            self.pending_composer = Some(item.text);
+            self.write_chat(cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn cancel_queued(&mut self, id: u64, cx: &mut Context<Self>) {
+        self.conversation.queued.retain(|item| item.id != id);
+        cx.notify();
+    }
+
+    /// Run one queued follow-up immediately. Stop leaves the queue in place;
+    /// this is how the user flushes an item without waiting for the next success.
+    pub(crate) fn send_queued_now(&mut self, id: u64, cx: &mut Context<Self>) {
+        if self.is_streaming() || self.busy_action {
+            return;
+        }
+        let Some(index) = self
+            .conversation
+            .queued
+            .iter()
+            .position(|item| item.id == id)
+        else {
+            return;
+        };
+        let item = self.conversation.queued.remove(index);
+        if self.conversation.loading_latest || self.conversation.checkpoint_pending {
+            self.conversation.queued.insert(0, item);
+            self.conversation.queue_ready = true;
+            if !self.conversation.loading_latest {
+                self.reload_messages(false, cx);
+            }
+            cx.notify();
+            return;
+        }
+        self.submit_text(item.text, false, cx);
+    }
+
+    pub(crate) fn retry_last(&mut self, cx: &mut Context<Self>) {
+        if self.is_streaming() || self.busy_action {
+            return;
+        }
+        if self.chat.conversation_id.is_none()
+            && let Some(params) = self.retry_creation.clone()
+        {
+            let submitted_draft = params.prompt.clone().map(|prompt| {
+                if self.chat.draft.trim() == prompt {
+                    self.chat.draft.clone()
+                } else {
+                    prompt
+                }
+            });
+            self.launch_run(params, submitted_draft, cx);
+            return;
+        }
+        let prompt = self
+            .conversation
+            .cached_messages()
+            .iter()
+            .rev()
+            .find_map(|message| match message.as_ref() {
+                transcript_cache::CachedMessage::User { content, .. } => Some(content.to_string()),
+                _ => None,
+            });
+        if let Some(prompt) = prompt {
+            self.conversation.visible_error = None;
+            self.sync_active_transcript_scroller(false, cx);
+            self.submit_text(prompt, false, cx);
+        }
+    }
+}
+
+pub(super) fn friendly_code(locale: mm_core::Locale, code: &str, fallback: &str) -> String {
+    let key = format!("agent.error.code.{code}");
+    let translated = mm_i18n::t(locale, &key);
+    if translated == key {
+        fallback.to_owned()
+    } else {
+        translated.to_owned()
+    }
+}
+
+pub(super) fn reducer_error(reducer: &StreamReducer, locale: mm_core::Locale) -> VisibleError {
+    let code = reducer.error_code.as_deref().unwrap_or("other");
+    let message = reducer
+        .error_message
+        .as_deref()
+        .unwrap_or_else(|| mm_i18n::t(locale, "agent.error.code.other"));
+    VisibleError {
+        message: friendly_code(locale, code, message),
+        details: format!("{code}: {message}"),
+        code: code.to_owned(),
+    }
+}

@@ -1,0 +1,25 @@
+# Line endings and binary assets.
+#
+# actions/checkout does not override core.autocrlf, so a Windows checkout can
+# turn text into CRLF. bash then rejects `set -euo pipefail\r` and a sourced
+# env file keeps a trailing CR in every value, so everything a shell, a version
+# parser or Node reads is pinned to LF. The workflows still normalise line
+# endings on Windows as a second line of defence for checkouts that ignore
+# attributes.
+#
+# There is deliberately no global `* text=auto`: files not listed here keep
+# whatever bytes they have.
+*.sh text eol=lf
+# Rust sources: tests and guardrail rules scan them as text, and rustfmt checks `newline_style = "Unix"`.
+*.rs text eol=lf
+# Git hooks run under bash on every platform, including Git for Windows.
+.githooks/* text eol=lf
+*.env text eol=lf
+*.mjs text eol=lf
+*.yml text eol=lf
+rust-toolchain.toml text eol=lf
+
+# Bundling assets must stay byte-identical on every platform.
+*.png binary
+*.icns binary
+*.ico binary

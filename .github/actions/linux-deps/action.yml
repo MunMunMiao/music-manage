@@ -1,0 +1,72 @@
+name: Linux native dependencies
+description: >-
+  Install the native build dependencies and FFmpeg on Linux, reusing the downloaded .deb files
+  from the Actions cache, and export MM_FFMPEG_PATH / MM_FFPROBE_PATH.
+
+inputs:
+  save-cache:
+    description: Save the downloaded packages to the cache. Only cache-warm.yml sets this.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # One hash covers the runner image and this file (the package list). The restore prefix lets a
+    # new image or list start from the previous packages and download only what changed.
+    - name: Compute the apt cache key
+      id: key
+      shell: bash
+      run: |
+        set -euo pipefail
+        hash="$( { echo "$ImageOS $ImageVersion"; cat "$GITHUB_ACTION_PATH/action.yml"; } | sha256sum | cut -c1-16)"
+        echo "key=apt-$RUNNER_OS-$RUNNER_ARCH-$hash" >> "$GITHUB_OUTPUT"
+
+    - name: Restore downloaded packages
+      id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/apt-archives
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: apt-${{ runner.os }}-${{ runner.arch }}-
+
+    - name: Install packages
+      shell: bash
+      run: |
+        set -euo pipefail
+        archives=/tmp/apt-archives
+        mkdir -p "$archives/partial"
+        packages=(
+          cmake
+          ninja-build
+          pkg-config
+          ffmpeg
+          libasound2-dev
+          libfontconfig1-dev
+          libfreetype-dev
+          libxkbcommon-dev
+          libxkbcommon-x11-dev
+          libxcb1-dev
+          libx11-dev
+          libwayland-dev
+          libvulkan1
+          mesa-vulkan-drivers
+          fonts-noto-core
+          fonts-noto-cjk
+        )
+        apt_get=(sudo apt-get -o "Dir::Cache::archives=$archives" -o APT::Keep-Downloaded-Packages=true)
+        sudo apt-get update
+        "${apt_get[@]}" install -y --no-install-recommends "${packages[@]}"
+        # Drop superseded versions so a restored cache cannot grow without bound, and leave only
+        # files the runner user can archive.
+        "${apt_get[@]}" autoclean
+        sudo rm -rf "$archives/partial" "$archives/lock"
+        sudo chown -R "$(id -u):$(id -g)" "$archives"
+        echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+        echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+
+    - name: Save downloaded packages
+      if: inputs.save-cache == 'true' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /tmp/apt-archives
+        key: ${{ steps.key.outputs.key }}

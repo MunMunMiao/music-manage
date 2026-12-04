@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Repository hooks own `core.hooksPath`; this one only runs the post-merge hook they replaced.
+exec "$(dirname "$0")/run-chained" post-merge "$@"

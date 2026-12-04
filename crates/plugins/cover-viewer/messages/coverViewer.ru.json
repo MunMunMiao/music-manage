@@ -1,0 +1,11 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "coverViewer.command.open": "Открыть просмотр обложек",
+  "coverViewer.empty": "Нет обложки",
+  "coverViewer.loading": "Загрузка обложки…",
+  "coverViewer.menu.view": "Посмотреть обложку",
+  "coverViewer.name": "Просмотр обложек",
+  "coverViewer.tab.count": "Треков: {count}",
+  "coverViewer.tab.following": "♪ Обложка",
+  "coverViewer.untitled": "Без названия"
+}

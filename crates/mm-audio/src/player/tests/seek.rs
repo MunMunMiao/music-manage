@@ -1,0 +1,667 @@
+//! Loads, in-place native seeks and voice replacement, rendered through a [`TestDevice`].
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::*;
+
+#[test]
+fn native_seek_never_waits_for_the_callback() {
+    // Nothing renders here: a seek prepares and hands over the new ring on its own.
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("tone.wav");
+    write_sine(&wav, 3.0);
+    for autoplay in [true, false] {
+        let player = headless_player();
+        let (mut engine, _device) = manual_engine(&player);
+        let source = source_for(&wav, 1, 3.0);
+        assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.25), autoplay, false));
+        assert_eq!(player.state().current_time, 0.25);
+        let (reply, result) = mpsc::channel();
+        assert!(!handle_cmd(
+            &mut engine,
+            Cmd::SeekIfGeneration {
+                seconds: 1.0,
+                expected_generation: player.playback_generation(),
+                reply,
+            }
+        ));
+        assert!(result.try_recv().unwrap());
+        engine.tick();
+        assert_eq!(player.state().current_time, 1.0);
+        drop(engine);
+        assert!(player.load_track(source, false));
+        assert!(player.seek_if_generation(1.0, player.playback_generation()));
+    }
+}
+
+#[test]
+fn native_seek_refreshes_a_moved_track_while_playing_or_paused() {
+    for (autoplay, move_during_seek) in [(true, false), (false, false), (true, true)] {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("original.wav");
+        let moved = dir.path().join("moved.wav");
+        write_sine(&original, 2.0);
+        let player = headless_player();
+        player.set_transcode_fallback(false);
+        let (mut engine, _device) = manual_engine(&player);
+        let source = source_for(&original, 1, 2.0);
+        let mut resolved = source_for(&moved, 1, 2.0);
+        resolved.title = "Updated title".into();
+        let calls = Arc::new(AtomicU64::new(0));
+        player.set_track_resolver(Some(Arc::new({
+            let calls = Arc::clone(&calls);
+            move |item| {
+                assert_eq!(item.id, 1);
+                calls.fetch_add(1, Ordering::Relaxed);
+                Ok(resolved.clone())
+            }
+        })));
+        assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), autoplay, false));
+        let generation = player.playback_generation();
+        let control = control_of(&engine);
+        let status = player.state().status;
+
+        if move_during_seek {
+            let moved = moved.clone();
+            engine.before_native_seek = Some(Box::new(move || {
+                std::fs::rename(original, moved).unwrap();
+            }));
+        } else {
+            std::fs::rename(original, &moved).unwrap();
+        }
+
+        assert!(
+            engine.seek_if_generation(0.5, generation),
+            "{:?}",
+            player.state()
+        );
+        assert_eq!(player.state().status, status);
+        assert_eq!(player.state().current_time, 0.5);
+        assert_eq!(player.state().title, "Updated title");
+        assert_eq!(
+            player.lock_model().active.as_ref().unwrap().file_path,
+            moved
+        );
+        if !move_during_seek {
+            assert!(Arc::ptr_eq(&control, &control_of(&engine)));
+        }
+        assert!(engine.seek(1.0));
+        assert_eq!(player.state().current_time, 1.0);
+        assert_eq!(player.playback_generation(), generation);
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+    }
+}
+
+#[test]
+fn native_restart_refreshes_a_moved_track_on_resume_or_repeat_one() {
+    for repeat_one in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let original = dir.path().join("original.wav");
+        let moved = dir.path().join("moved.wav");
+        write_sine(&original, 1.0);
+        let player = headless_player();
+        player.set_transcode_fallback(false);
+        let (mut engine, mut device) = manual_engine(&player);
+        let resolved = source_for(&moved, 1, 1.0);
+        player.set_track_resolver(Some(Arc::new(move |item| {
+            assert_eq!(item.id, 1);
+            Ok(resolved.clone())
+        })));
+        assert!(engine.start_playback(
+            &source_for(&original, 1, 1.0),
+            PlaybackStart::LoadAt(0.5),
+            true,
+            false,
+        ));
+        let control = control_of(&engine);
+        engine.pause();
+        std::fs::rename(original, &moved).unwrap();
+
+        let expected_position = if repeat_one {
+            player.set_mode(PlaybackMode::RepeatOne);
+            engine.resume();
+            device.pull(60_000);
+            assert!(control.ended());
+            engine.tick();
+            0.0
+        } else {
+            control.end();
+            engine.resume();
+            0.5
+        };
+
+        assert_eq!(
+            player.state().status,
+            PlayerStatus::Playing,
+            "{:?}",
+            player.state()
+        );
+        assert_eq!(player.state().current_time, expected_position);
+        assert_eq!(
+            player.lock_model().active.as_ref().unwrap().file_path,
+            moved
+        );
+        assert!(device.pull(4096).iter().any(|sample| sample.abs() > 0.1));
+    }
+}
+
+#[test]
+fn native_seek_reports_missing_track_when_resolver_cannot_reopen_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let original = dir.path().join("original.wav");
+    let moved = dir.path().join("moved.wav");
+    let source = source_for(&original, 1, 1.0);
+    for resolved in [
+        None,
+        Some(source_for(&dir.path().join("missing.wav"), 1, 1.0)),
+        Some(source_for(&moved, 2, 1.0)),
+    ] {
+        write_sine(&original, 1.0);
+        let player = headless_player();
+        player.set_transcode_fallback(false);
+        let (mut engine, _device) = manual_engine(&player);
+        if let Some(resolved) = resolved {
+            player.set_track_resolver(Some(Arc::new(move |_| Ok(resolved.clone()))));
+        }
+        assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), false, false));
+        std::fs::rename(&original, &moved).unwrap();
+
+        assert!(!engine.seek(0.5));
+        let state = player.state();
+        assert_eq!(state.status, PlayerStatus::Error);
+        assert_eq!(state.track_id, Some(1));
+        assert!(
+            state
+                .error_message
+                .unwrap()
+                .contains("missing or unreadable")
+        );
+        assert!(player.lock_model().active.is_none());
+    }
+}
+
+#[test]
+fn voice_replacement_switches_without_overlap() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("new.wav");
+    write_wav(&wav, 48_000, 2, &[16_384; 4096]);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    let (channels, sample_rate) = stereo_48k();
+    engine.backend.as_mut().unwrap().device_format = Some((channels, sample_rate));
+    let old = rodio::buffer::SamplesBuffer::new(channels, sample_rate, vec![0.25; 4096]);
+    engine.enqueue(Box::new(old), false, 0.0, true);
+    assert_eq!(device.pull(2), [0.25, 0.25]);
+    assert!(engine.start_playback(
+        &source_for(&wav, 2, 0.04),
+        PlaybackStart::LoadAt(0.0),
+        true,
+        false
+    ));
+    assert_eq!(device.pull(16), [0.5; 16]);
+    assert!(engine.start_playback(
+        &source_for(&wav, 3, 0.04),
+        PlaybackStart::LoadAt(0.0),
+        false,
+        false
+    ));
+    assert_eq!(device.pull(16), [0.0; 16]);
+    engine.resume();
+    assert_eq!(device.next(), Some(0.5));
+}
+
+#[test]
+fn voice_replacement_converts_every_track_to_the_device_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("stereo.wav");
+    write_wav(&wav, 44_100, 2, &[16_384, -8192].repeat(4096));
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    let (channels, sample_rate) = stereo_48k();
+    engine.backend.as_mut().unwrap().device_format = Some((channels, sample_rate));
+    let old =
+        rodio::buffer::SamplesBuffer::new(rodio::ChannelCount::MIN, sample_rate, vec![0.25; 4096]);
+    engine.enqueue(Box::new(old), false, 0.0, true);
+    assert_eq!(device.pull(2), [0.25, 0.25], "mono plays on both channels");
+    assert!(engine.start_playback(
+        &source_for(&wav, 2, 0.09),
+        PlaybackStart::LoadAt(0.0),
+        true,
+        false
+    ));
+    for _ in 0..512 {
+        assert_eq!(device.pull(2), [0.5, -0.25]);
+    }
+    let position = control_of(&engine).position();
+    assert!((position - 512.0 / 48_000.0).abs() < 3.0 / 44_100.0);
+}
+
+#[test]
+fn repeated_paused_native_seeks_preserve_stereo_frames_and_time() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("stereo.wav");
+    let mut pcm = [16_384, -8192].repeat(48_000);
+    pcm.extend([-16_384, 4096].repeat(48_000));
+    write_wav(&wav, 48_000, 2, &pcm);
+    let source = source_for(&wav, 1, 2.0);
+
+    for (target, frame) in [(0.0, [0.5, -0.25]), (1.0, [-0.5, 0.125])] {
+        let player = headless_player();
+        let (mut engine, mut device) = manual_engine(&player);
+        assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), false, false));
+        let generation = player.playback_generation();
+        let control = control_of(&engine);
+        for _ in 0..2 {
+            assert!(engine.seek_if_generation(target, generation));
+            assert_eq!(control.position(), target);
+            assert_eq!(player.state().current_time, target);
+        }
+        assert_eq!(device.pull(2), [0.0; 2]);
+        assert_eq!(player.state().status, PlayerStatus::Paused);
+        assert_eq!(control.position(), target);
+        engine.resume();
+
+        for _ in 0..2048 {
+            assert_eq!(device.pull(2), frame, "seek to {target}");
+        }
+        assert_eq!(
+            control.frame_position.load(Ordering::Relaxed),
+            (target * 48_000.0) as u64 + 2048
+        );
+        engine.tick();
+        assert_eq!(player.state().current_time, control.position());
+        assert_eq!(player.playback_generation(), generation);
+    }
+}
+
+#[test]
+fn playing_native_seek_restarts_the_resampler_at_a_stereo_boundary() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("resampled.wav");
+    let mut pcm = [16_384, -8192].repeat(44_100);
+    pcm.extend([-16_384, 4096].repeat(44_100));
+    write_wav(&wav, 44_100, 2, &pcm);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    engine.backend.as_mut().unwrap().device_format = Some(stereo_48k());
+    assert!(engine.start_playback(
+        &source_for(&wav, 1, 2.0),
+        PlaybackStart::LoadAt(0.0),
+        true,
+        false,
+    ));
+
+    let control = control_of(&engine);
+    assert_eq!(device.next(), Some(0.5));
+    assert!(engine.seek(1.0));
+    assert_eq!(player.state().current_time, 1.0);
+    assert_eq!(device.next(), Some(-0.25), "the rendered frame completes");
+    assert_eq!(control.position(), 1.0);
+    for _ in 0..16 {
+        assert_eq!(device.pull(2), [-0.5, 0.125]);
+    }
+    assert_eq!(control.position(), 48_016.0 / 48_000.0);
+}
+
+#[test]
+fn native_seek_prepares_the_new_ring_while_the_callback_keeps_playing() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("prepared.wav");
+    write_wav(&wav, 48_000, 2, &[-16_384, 4096].repeat(4096));
+    let source = source_for(&wav, 1, 0.08);
+    let player = headless_player();
+    let (mut engine, device) = manual_engine(&player);
+    let device = Rc::new(RefCell::new(device));
+    let old = rodio::buffer::SamplesBuffer::new(
+        rodio::ChannelCount::new(2).unwrap(),
+        rodio::SampleRate::new(48_000).unwrap(),
+        [0.5, -0.25].repeat(4096),
+    );
+    engine.enqueue(Box::new(old), false, 0.0, true);
+    engine.mark_loaded(&source, false, PlaybackStart::LoadAt(0.0), true);
+    let control = control_of(&engine);
+    let callback = Rc::clone(&device);
+    engine.before_native_seek = Some(Box::new(move || {
+        // The decoder for the new position is being opened; the old ring still plays.
+        assert_eq!(callback.borrow_mut().pull(2), [0.5, -0.25]);
+    }));
+
+    assert!(engine.seek(0.025));
+    assert!(Arc::ptr_eq(&control_of(&engine), &control));
+    assert_eq!(device.borrow_mut().pull(2), [-0.5, 0.125]);
+}
+
+#[test]
+fn native_end_during_seek_reopens_the_track_in_the_same_transport_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("tone.wav");
+    write_sine(&wav, 3.0);
+    let source = source_for(&wav, 1, 3.0);
+    for autoplay in [true, false] {
+        let player = headless_player();
+        let (mut engine, device) = manual_engine(&player);
+        let device = Rc::new(RefCell::new(device));
+        let one_sample = rodio::buffer::SamplesBuffer::new(
+            rodio::ChannelCount::MIN,
+            rodio::SampleRate::new(48_000).unwrap(),
+            vec![0.25],
+        );
+        engine.enqueue(Box::new(one_sample), false, 0.0, true);
+        engine.mark_loaded(&source, false, PlaybackStart::LoadAt(0.0), true);
+        let old = control_of(&engine);
+        assert_eq!(device.borrow_mut().next(), Some(0.25));
+        if autoplay {
+            // The voice reaches its end while the seek opens the new decoder: the swap loses
+            // to the end and the seek reopens the track.
+            let callback = Rc::clone(&device);
+            let ended = Arc::clone(&old);
+            engine.before_native_seek = Some(Box::new(move || {
+                callback.borrow_mut().pull(2);
+                assert!(ended.ended());
+            }));
+        } else {
+            device.borrow_mut().pull(2);
+            assert!(old.ended());
+            engine.pause();
+        }
+        let before = player.state();
+        let generation = player.playback_generation();
+
+        assert!(engine.seek_if_generation(1.0, generation));
+        assert!(old.ended());
+        assert!(!Arc::ptr_eq(&control_of(&engine), &old));
+        assert_eq!(player.state().status, before.status);
+        assert_eq!(player.state().current_time, 1.0);
+        let rendered = device.borrow_mut().pull(4096);
+        if !autoplay {
+            assert!(rendered.iter().all(|sample| *sample == 0.0));
+        }
+        engine.tick();
+        if autoplay {
+            assert!((1.02..1.1).contains(&player.state().current_time));
+        } else {
+            assert_eq!(player.state().current_time, 1.0);
+        }
+        assert_eq!(player.playback_generation(), generation);
+        engine.stop();
+        assert!(engine.backend.as_ref().unwrap().source.is_none());
+        engine.tick();
+        assert_eq!(player.state().status, PlayerStatus::Idle);
+    }
+}
+
+#[test]
+fn native_seek_position_cannot_cross_repeat_advance_or_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("tone.wav");
+    write_sine(&wav, 0.1);
+    let first = source_for(&wav, 1, 0.1);
+    let next = source_for(&wav, 2, 0.1);
+    for mode in [
+        Some(PlaybackMode::RepeatOne),
+        Some(PlaybackMode::Sequential),
+        None,
+    ] {
+        let player = headless_player();
+        player.set_queue(vec![queue_item(1), queue_item(2)]);
+        player.set_track_resolver(Some(Arc::new({
+            let next = next.clone();
+            move |_| Ok(next.clone())
+        })));
+        let (mut engine, mut device) = manual_engine(&player);
+        assert!(engine.start_playback(&first, PlaybackStart::LoadAt(0.0), true, false));
+        assert!(engine.seek(0.075));
+        device.pull(2500);
+        assert!(control_of(&engine).ended());
+
+        if let Some(mode) = mode {
+            player.set_mode(mode);
+            engine.tick();
+        } else {
+            engine.stop();
+            assert!(engine.start_playback(&next, PlaybackStart::LoadAt(0.0), true, false));
+        }
+
+        let state = player.state();
+        assert_eq!(state.status, PlayerStatus::Playing);
+        assert_eq!(state.current_time, 0.0);
+        let expected_id = if mode == Some(PlaybackMode::RepeatOne) {
+            1
+        } else {
+            2
+        };
+        assert_eq!(state.track_id, Some(expected_id));
+        device.pull(4096);
+        engine.tick();
+        assert!(
+            (0.02..0.1).contains(&player.state().current_time),
+            "{mode:?} applied the old seek"
+        );
+    }
+}
+
+#[test]
+fn native_seek_preserves_stereo_alignment_and_resets_eq_and_rms() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("stereo.wav");
+    let mut pcm = [4_096, -8_192].repeat(48_000);
+    pcm.extend([-12_288, 2_048].repeat(48_000));
+    write_wav(&wav, 48_000, 2, &pcm);
+    let mut source = source_for(&wav, 1, 2.0);
+    source.replay_gain_db = Some(6.0);
+    for bands in [
+        vec![],
+        vec![EqBand {
+            freq_hz: 1000.0,
+            gain_db: 3.0,
+            q: None,
+        }],
+    ] {
+        let player = headless_player();
+        player.set_eq_bands(bands.clone()).unwrap();
+        let (mut engine, mut device) = manual_engine(&player);
+        assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), true, false));
+        device.pull(1025);
+        assert!(player.measure_rms() > 0.1);
+
+        assert!(engine.seek(1.25));
+        assert_eq!(player.measure_rms(), 0.0);
+        assert_eq!(player.state().current_time, 1.25);
+        assert!(device.next().unwrap() < 0.0, "finish the old stereo frame");
+        let expected =
+            build_native_source(&source, 1.25, &bands, Arc::new(AtomicU64::new(0)), false).unwrap();
+        let expected = expected.take(1024).collect::<Vec<_>>();
+        let actual = device.pull(1024);
+        assert_eq!(actual, expected);
+        assert!(actual[0] < 0.0 && actual[1] > 0.0);
+        assert_eq!(player.measure_rms(), crate::dsp::compute_pcm_rms(&expected));
+    }
+}
+
+#[test]
+fn watch_position_updates_are_throttled_while_state_stays_fresh() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("throttle.wav");
+    write_sine(&wav, 2.0);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    let mut watch = player.subscribe();
+
+    assert!(engine.start_playback(
+        &source_for(&wav, 1, 2.0),
+        PlaybackStart::LoadAt(0.0),
+        true,
+        false
+    ));
+    watch.borrow_and_update();
+
+    let mut watch_events = 0_usize;
+    for step in 1..=50_usize {
+        device.pull(961 * 2);
+        engine.tick();
+        assert!(
+            (player.state().current_time - (step as f64 * (961.0 / 48_000.0))).abs() < 0.005,
+            "snapshot current_time should stay 20ms-fresh"
+        );
+        if watch.has_changed().unwrap_or(false) {
+            watch.borrow_and_update();
+            watch_events += 1;
+        }
+    }
+    assert!(
+        (4..=6).contains(&watch_events),
+        "expected ~5 Hz watch position broadcasts over 1.0s, got {watch_events}"
+    );
+
+    assert!(engine.seek(0.10));
+    assert!(
+        watch.has_changed().unwrap_or(false),
+        "rewind seek must notify watch immediately"
+    );
+}
+
+#[test]
+fn pause_and_resume_mid_block_and_near_eof_preserves_every_frame() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("pause_exact_100f.wav");
+    let frames = 100_usize;
+    let mut pcm = Vec::with_capacity(frames * 2);
+    for i in 1..=frames {
+        let l = (i * 200) as i16;
+        pcm.push(l);
+        pcm.push(-l);
+    }
+    write_wav(&wav, 48_000, 2, &pcm);
+    let source = source_for(&wav, 1, 100.0 / 48_000.0);
+    let expected: Vec<f32> =
+        build_native_source(&source, 0.0, &[], Arc::new(AtomicU64::new(0)), false)
+            .unwrap()
+            .collect();
+    assert_eq!(expected.len(), frames * 2);
+
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), true, false));
+    let control = control_of(&engine);
+
+    // 1. Five frames, leaving the rest of the DSP block unread.
+    assert_eq!(device.pull(5 * 2), &expected[..10]);
+    assert_eq!(control.frame_position.load(Ordering::Relaxed), 5);
+
+    // 2. Pause mid-block: silence, and nothing of the block is discarded.
+    engine.pause();
+    assert_eq!(device.pull(4), vec![0.0; 4]);
+    assert_eq!(control.frame_position.load(Ordering::Relaxed), 5);
+
+    // 3. Resume and play up to near the end.
+    engine.resume();
+    assert_eq!(device.pull(69 * 2), &expected[10..148]);
+    assert_eq!(control.frame_position.load(Ordering::Relaxed), 74);
+
+    // 4. Pause after the feeder reached the end of the file, then resume and drain.
+    engine.pause();
+    assert_eq!(device.pull(4), vec![0.0; 4]);
+    assert_eq!(control.frame_position.load(Ordering::Relaxed), 74);
+
+    engine.resume();
+    assert_eq!(device.pull(26 * 2), &expected[148..200]);
+    assert_eq!(control.frame_position.load(Ordering::Relaxed), 100);
+
+    // The next period finds the ring drained at its end and ends the voice.
+    assert!(!control.ended());
+    let _ = device.next();
+    assert!(control.ended());
+}
+
+#[test]
+fn live_eq_update_transitions_smoothly_during_ffmpeg_playback() {
+    crate::test_support::ffmpeg();
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("live_ffmpeg_eq.wav");
+    write_sine(&wav, 2.0);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    let mut source = source_for(&wav, 1, 2.0);
+    // CUE bounds force the FFmpeg PCM streaming path even on WAV.
+    source.cue_start_ms = Some(0);
+    assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), true, true));
+    assert!(player.state().is_transcoded);
+    assert_live_eq_boost(&player, &mut device);
+}
+
+#[test]
+fn live_eq_update_transitions_smoothly_during_native_playback() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("live_eq.wav");
+    write_sine(&wav, 2.0);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    assert!(engine.start_playback(
+        &source_for(&wav, 1, 2.0),
+        PlaybackStart::LoadAt(0.0),
+        true,
+        false
+    ));
+    assert_live_eq_boost(&player, &mut device);
+    assert!(player.telemetry().frames_processed >= 2048);
+}
+
+/// +12 dB at 440 Hz mid-stream: no discontinuity at the switch, then a louder steady state.
+fn assert_live_eq_boost(player: &AudioPlayer, device: &mut TestDevice) {
+    let before = device.pull(1024);
+    let flat_rms = crate::dsp::compute_pcm_rms(&before);
+    let last_sample = *before.last().unwrap();
+
+    player
+        .set_eq_bands(vec![EqBand {
+            freq_hz: 440.0,
+            gain_db: 12.0,
+            q: Some(1.414),
+        }])
+        .unwrap();
+
+    let transition = device.pull(1024);
+    let steady_boosted = device.pull(2048);
+    let boosted_rms = crate::dsp::compute_pcm_rms(&steady_boosted);
+    assert!(
+        (transition[0] - last_sample).abs() < 0.15,
+        "discontinuous jump at the EQ update: {} -> {}",
+        last_sample,
+        transition[0]
+    );
+    assert!(
+        boosted_rms > flat_rms * 2.0,
+        "live EQ did not boost the stream: flat={flat_rms}, boosted={boosted_rms}"
+    );
+}
+
+#[test]
+fn cue_boundary_seek_discards_errors_from_the_stopped_worker() {
+    let player = headless_player();
+    let mut engine = OutputEngine::new(Arc::clone(&player.shared), true);
+    let mut cue = source_for(Path::new("cue.wav"), 1, 1.0);
+    cue.cue_start_ms = Some(100);
+    cue.cue_end_ms = Some(400);
+    engine.mark_loaded(&cue, true, PlaybackStart::LoadAt(0.0), true);
+    *lock_mutex(&engine.stream_error) = Some("pending decoder error".into());
+    let errors = Arc::clone(&engine.stream_error);
+    let cancel = crate::decoder::DecodeCancelToken::new();
+    let worker_cancel = cancel.clone();
+    engine.active_stream = Some(super::super::stream::DecodeWorker {
+        cancel,
+        thread: Some(thread::spawn(move || {
+            while !worker_cancel.is_cancelled() {
+                thread::yield_now();
+            }
+            *lock_mutex(&errors) = Some("late decoder error".into());
+        })),
+    });
+    assert!(engine.seek(0.3));
+    engine.tick();
+    let snapshot = player.state();
+    assert_eq!(snapshot.status, PlayerStatus::Paused);
+    assert_eq!(snapshot.current_time, 0.3);
+    assert_eq!(snapshot.error_message, None);
+    assert_eq!(*lock_mutex(&engine.stream_error), None);
+}
