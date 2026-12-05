@@ -2018,7 +2018,7 @@ fn drag_areas_dispatch_platform_caption_actions(cx: &mut TestAppContext) {
             for maximize in [false, true] {
                 for maximized in [false, true] {
                     for (handle, target, hit_area) in [
-                        (main, "top-titlebar", "titlebar-leading"),
+                        (main, "top-titlebar", "titlebar-drag-leading"),
                         (popout, "popout-title", "popout-title"),
                         (main, "dock-left-drag-spacer", "dock-left-drag-spacer"),
                     ] {
@@ -2308,7 +2308,7 @@ fn client_caption_controls_render_and_interact_in_both_headers(cx: &mut TestAppC
                         click_count: 2,
                         position: window
                             .find(if handle == main {
-                                "titlebar-leading"
+                                "titlebar-drag-leading"
                             } else {
                                 "popout-title"
                             })
@@ -2325,7 +2325,7 @@ fn client_caption_controls_render_and_interact_in_both_headers(cx: &mut TestAppC
                         button: gpui_kit::MouseButton::Right,
                         position: window
                             .find(if handle == main {
-                                "titlebar-leading"
+                                "titlebar-drag-leading"
                             } else {
                                 "popout-title"
                             })
@@ -11717,9 +11717,7 @@ fn playlist_tab_ax_label_and_buttons_expose_press_accessibility(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
-fn titlebar_shows_app_title_beside_traffic_lights_when_roomy_and_hides_when_crowded(
-    cx: &mut TestAppContext,
-) {
+fn titlebar_omits_app_name_and_anchors_three_flex_groups(cx: &mut TestAppContext) {
     let Boot { window, state, .. } = boot_with(
         cx,
         BootOptions {
@@ -11729,46 +11727,84 @@ fn titlebar_shows_app_title_beside_traffic_lights_when_roomy_and_hides_when_crow
     );
     cx.update(|cx| {
         state.update(cx, |state, cx| {
-            state.set_dock_open(DockZoneId::Left, false, cx);
-            seed_dock_tab(state, DockZoneId::Right, CHAT_PLUGIN, cx);
             state.set_locale(Locale::ZhHans, cx);
+            seed_dock_tab(state, DockZoneId::Right, CHAT_PLUGIN, cx);
         });
     });
-    render(cx, window);
 
-    cx.update_window(window, |_, window, cx| {
-        let app_title = window.find("titlebar-app-name");
-        let title_bounds = app_title.bounds();
-        let trigger_bounds = window.find("command-trigger").bounds();
-        assert!(app_title.visible());
-        assert_eq!(
-            app_title.label(),
-            Some(mm_i18n::t(Locale::ZhHans, "shell.appName"))
-        );
-        if mm_core::current_platform() == SupportedPlatform::Darwin {
+    for (width, left_open, right_open) in [
+        (1280., false, true),
+        (1280., true, true),
+        (1280., true, false),
+        (1010., false, true),
+        (1010., true, false),
+    ] {
+        cx.simulate_window_resize(window, size(px(width), px(800.)));
+        cx.update(|cx| {
+            state.update(cx, |state, cx| {
+                state.note_viewport(width as f64, 800.);
+                state.set_dock_open(DockZoneId::Left, left_open, cx);
+                state.set_dock_open(DockZoneId::Right, right_open, cx);
+            });
+        });
+        render(cx, window);
+
+        cx.update_window(window, |_, window, _| {
             assert!(
-                title_bounds.left() >= px(mm_core::MAC_TRAFFIC_LIGHTS_INSET_PX as f32),
-                "app title {title_bounds:?} must clear macOS traffic lights"
+                window.try_find("titlebar-app-name").is_none(),
+                "titlebar app name must never render (width={width}, left={left_open}, right={right_open})"
             );
-        }
-        assert!(
-            title_bounds.right() <= trigger_bounds.left(),
-            "app title {title_bounds:?} must not crowd command trigger {trigger_bounds:?}"
-        );
-        let _ = cx;
-    })
-    .unwrap();
+            let titlebar = window.find("top-titlebar").bounds();
+            let leading = window.find("titlebar-leading").bounds();
+            let center = window.find("titlebar-center").bounds();
+            let trailing = window.find("titlebar-trailing").bounds();
+            let left_btn = window.find("titlebar-dock-left").bounds();
+            let bottom_btn = window.find("titlebar-dock-bottom").bounds();
+            let right_btn = window.find("titlebar-dock-right").bounds();
+            let trigger = window.find("command-trigger").bounds();
 
-    // At 1010px with the right dock open (~424px), the center column (~586px) drops the title so ⌘K keeps full room.
-    cx.simulate_window_resize(window, size(px(1010.), px(800.)));
-    render(cx, window);
-    cx.update_window(window, |_, window, _| {
-        assert!(
-            window.try_find("titlebar-app-name").is_none(),
-            "app title must step aside gracefully when center column narrows below 700px"
-        );
-    })
-    .unwrap();
+            // Left dock toggle lives in group 1 on the left edge, clearing macOS traffic lights when left dock is closed.
+            assert!(
+                left_btn.left() >= leading.left() && left_btn.right() <= leading.right(),
+                "left toggle {left_btn:?} must stay inside titlebar-leading {leading:?}"
+            );
+            if !left_open && mm_core::current_platform() == SupportedPlatform::Darwin {
+                assert!(
+                    left_btn.left() >= px(mm_core::MAC_TRAFFIC_LIGHTS_INSET_PX as f32),
+                    "left toggle {left_btn:?} must clear macOS traffic lights"
+                );
+            } else {
+                let leading_gap = (leading.left() - titlebar.left()).as_f32();
+                assert!(
+                    (leading_gap - mm_core::SPACE_10).abs() <= 2.0,
+                    "titlebar-leading {leading:?} must stay pinned to titlebar start {titlebar:?} (gap={leading_gap})"
+                );
+            }
+
+            // Center group spans the middle with search trigger strictly between group 1 and group 3.
+            assert!(
+                leading.right() <= center.left() + px(10.)
+                    && center.right() <= trailing.left() + px(10.),
+                "groups must stay ordered: leading={leading:?}, center={center:?}, trailing={trailing:?}"
+            );
+            assert!(
+                leading.right() <= trigger.left() && trigger.right() <= trailing.left(),
+                "command trigger {trigger:?} must sit between leading {leading:?} and trailing {trailing:?}"
+            );
+
+            // Group 3 (bottom + right dock toggles) stays pinned to the trailing edge even when left dock opens.
+            assert!(
+                bottom_btn.left() >= trailing.left() && right_btn.right() <= trailing.right(),
+                "bottom/right toggles must stay inside titlebar-trailing {trailing:?}"
+            );
+            let trailing_gap = (titlebar.right() - trailing.right()).as_f32();
+            assert!(
+                (trailing_gap - mm_core::SPACE_10).abs() <= 2.0,
+                "titlebar-trailing {trailing:?} drifted away from titlebar right edge {titlebar:?} (gap={trailing_gap}, width={width}, left={left_open}, right={right_open})"
+            );
+        })
+        .unwrap();
+    }
 }
 
 #[gpui_kit::test]

@@ -16,9 +16,6 @@ use mm_core::{DockZoneId, SupportedPlatform, TOP_BAR_HEIGHT, current_platform};
 use mm_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant};
 use mm_ui_kit::theme::metrics;
 
-/// Drag area reserved for the app title (narrower when the dock toggles are compact).
-const TITLE_AREA_W: gpui_kit::Pixels = px(92.);
-const TITLE_AREA_W_COMPACT: gpui_kit::Pixels = px(84.);
 /// Width range of the titlebar search field.
 const SEARCH_MIN_W: gpui_kit::Pixels = px(140.);
 const SEARCH_MAX_W: gpui_kit::Pixels = px(460.);
@@ -83,9 +80,7 @@ impl RenderOnce for TopTitlebar {
             window.viewport_size().width.as_f32() - ((widths.left + widths.right) as f32);
         let compact = caption.is_some() || center_width < 360.;
         let compact_toggles = center_width < 360.;
-        let show_app_title = !left_open && !compact && caption.is_none() && center_width >= 700.;
-        let app_title = show_app_title.then(|| state.t("shell.appName"));
-        let title_traffic_inset = mac && show_app_title && !rtl_traffic;
+        let leading_traffic_inset = mac && !left_open && caption.is_none() && !rtl_traffic;
         let handle = self.state.clone();
         div()
             .id("top-titlebar")
@@ -94,10 +89,9 @@ impl RenderOnce for TopTitlebar {
             .flex_shrink_0()
             .flex_row_dir(cx)
             .items_center()
-            .justify_center()
             .gap_2()
             .px(metrics::SPACE_10)
-            .when(title_traffic_inset, |this| {
+            .when(leading_traffic_inset, |this| {
                 this.ps(
                     px(mm_core::MAC_TRAFFIC_LIGHTS_INSET_PX as f32 + mm_core::SPACE_4),
                     cx,
@@ -112,68 +106,15 @@ impl RenderOnce for TopTitlebar {
             .border_color(theme.border)
             .on_mouse_down(MouseButton::Left, titlebar_mouse_down)
             .on_mouse_down(MouseButton::Right, titlebar_mouse_down)
+            // Group 1 (leading): left dock toggle pinned to the start edge.
             .child(
                 div()
                     .id("titlebar-leading")
-                    .window_control_area(WindowControlArea::Drag)
-                    .when(show_app_title, |this| this.flex_1().min_w(TITLE_AREA_W))
-                    .when(!show_app_title, |this| {
-                        this.w(if compact_toggles {
-                            TITLE_AREA_W_COMPACT
-                        } else {
-                            TITLE_AREA_W
-                        })
-                        .when(caption.is_some(), |this| this.w(metrics::SPACE_8))
-                        .flex_shrink_0()
-                    })
+                    .flex_shrink_0()
                     .flex_row_dir(cx)
                     .items_center()
-                    .overflow_hidden()
-                    .h_full()
-                    .when_some(app_title, |this, title| {
-                        this.child(
-                            div()
-                                .id("titlebar-app-name")
-                                .min_w_0()
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .text_size(metrics::FONT_SIZE_SM)
-                                .font_weight(gpui_kit::FontWeight::MEDIUM)
-                                .text_color(theme.fg_3)
-                                .aria_label(SharedString::from(title.clone()))
-                                .test_text(SharedString::from(title.clone()))
-                                .child(title)
-                                .test_support(),
-                        )
-                    })
-                    .test_support(),
-            )
-            .child(command_trigger(
-                &theme,
-                &query,
-                &search_label,
-                mac,
-                compact,
-                handle.clone(),
-                cx,
-            ))
-            .child(
-                div()
-                    .id("titlebar-trailing")
-                    .when(show_app_title, |this| this.flex_1().min_w(TITLE_AREA_W))
-                    .when(!show_app_title, |this| {
-                        this.w(if compact_toggles {
-                            TITLE_AREA_W_COMPACT
-                        } else {
-                            TITLE_AREA_W
-                        })
-                        .flex_shrink_0()
-                    })
-                    .flex_row_dir(cx)
-                    .items_center()
-                    .justify_flex_end()
                     .gap_1()
+                    .h_full()
                     .child(dock_button(
                         "titlebar-dock-left",
                         if rtl {
@@ -189,6 +130,57 @@ impl RenderOnce for TopTitlebar {
                         handle.clone(),
                         cx,
                     ))
+                    .test_support(),
+            )
+            // Group 2 (center): flex-1 fills the middle; symmetrical drag spacers keep the
+            // search trigger centered while yielding 100% of width when narrow.
+            .child(
+                div()
+                    .id("titlebar-center")
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex_row_dir(cx)
+                    .items_center()
+                    .child(
+                        div()
+                            .id("titlebar-drag-leading")
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .window_control_area(WindowControlArea::Drag)
+                            .test_support(),
+                    )
+                    .child(command_trigger(
+                        &theme,
+                        &query,
+                        &search_label,
+                        mac,
+                        compact,
+                        handle.clone(),
+                        cx,
+                    ))
+                    .child(
+                        div()
+                            .id("titlebar-drag-trailing")
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .window_control_area(WindowControlArea::Drag)
+                            .test_support(),
+                    )
+                    .test_support(),
+            )
+            // Group 3 (trailing): bottom & right dock toggles pinned to the end edge.
+            .child(
+                div()
+                    .id("titlebar-trailing")
+                    .flex_shrink_0()
+                    .flex_row_dir(cx)
+                    .items_center()
+                    .justify_flex_end()
+                    .gap_1()
+                    .h_full()
                     .child(dock_button(
                         "titlebar-dock-bottom",
                         IconName::PanelBottom,
@@ -242,9 +234,10 @@ fn command_trigger(
     let clear = state;
     div()
         .id("command-trigger")
-        .flex_1()
+        .w(SEARCH_MAX_W)
         .max_w(SEARCH_MAX_W)
         .min_w(SEARCH_MIN_W)
+        .flex_shrink(1.)
         // Keep traffic clearance and controls reachable below a 360px center pane.
         .when(compact, |this| this.min_w_0())
         .child(
