@@ -2,7 +2,7 @@
 # Runs the hook these repository hooks replaced, so installing them never drops one.
 #
 # `scripts/install-git-hooks.sh` records the `core.hooksPath` that was in effect before it pointed
-# this clone at `.githooks/` (for example a global hooks directory) as `mm.chainedHooksPath`;
+# this clone at `.githooks/` (for example a global hooks directory) as `rv.chainedHooksPath`;
 # without one, Git's default `.git/hooks` is used. The hook gets the same arguments and stdin.
 #
 # usage: run-chained <hook-name> [args...]
@@ -10,7 +10,7 @@ set -euo pipefail
 
 name="$1"
 shift
-chained="$(git config --type=path --get mm.chainedHooksPath || true)"
+chained="$(git config --type=path --get rv.chainedHooksPath || true)"
 if [ -z "$chained" ]; then
   chained="$(git rev-parse --git-common-dir)/hooks"
 fi
