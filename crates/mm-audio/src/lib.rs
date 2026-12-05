@@ -7,6 +7,7 @@ pub mod cache;
 pub mod decoder;
 pub mod dsp;
 pub mod player;
+pub mod spectrogram;
 
 mod tap;
 
@@ -40,6 +41,11 @@ pub use player::{
     AudioPlayer, AudioPlayerConfig, AudioTelemetrySnapshot, AudioTrackSource, PlayerQueueItem,
     PlayerStateSnapshot, PlayerStatus, TrackResolveError, TrackResolver, global_audio_telemetry,
     is_native_rodio_format,
+};
+pub use spectrogram::{
+    SpectrogramChannelMode, SpectrogramData, SpectrogramFreqScale, SpectrogramRequest,
+    SpectrogramStats, SpectrogramTimeAlign, WindowKind, compute_spectrogram,
+    compute_spectrogram_from_pcm, sanitize_spectrogram_fft_size,
 };
 pub use tap::{AudioTap, AudioTapLease, AudioTapSnapshot, TAP_BLOCK_SAMPLES, TapPoint};
 

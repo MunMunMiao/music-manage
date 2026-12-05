@@ -39,6 +39,7 @@ use mm_plugin_chat::test_support::ChatView;
 use mm_plugin_oscilloscope::test_support::OscilloscopeView;
 use mm_plugin_peak_meter::test_support::PeakMeterView;
 use mm_plugin_properties::SingleView;
+use mm_plugin_spectrogram::test_support::SpectrogramView;
 use mm_plugin_spectrum::test_support::SpectrumView;
 use mm_plugin_transcode::TranscodeView;
 use mm_ui::layout::UnifiedFooter;
@@ -58,6 +59,7 @@ enum Scene {
     Transcode,
     AiChat,
     RealtimeAnalyzers,
+    Spectrogram,
 }
 
 impl Scene {
@@ -70,8 +72,9 @@ impl Scene {
             "transcode" => Ok(Self::Transcode),
             "chat" | "ai-chat" => Ok(Self::AiChat),
             "analyzers" | "realtime-analyzers" => Ok(Self::RealtimeAnalyzers),
+            "spectrogram" => Ok(Self::Spectrogram),
             other => Err(format!(
-                "unknown scene {other:?}; expected one of: shell, settings, player-footer, track-properties, transcode, ai-chat, realtime-analyzers"
+                "unknown scene {other:?}; expected one of: shell, settings, player-footer, track-properties, transcode, ai-chat, realtime-analyzers, spectrogram"
             )),
         }
     }
@@ -85,6 +88,7 @@ impl Scene {
             Self::Transcode => "transcode",
             Self::AiChat => "ai-chat",
             Self::RealtimeAnalyzers => "realtime-analyzers",
+            Self::Spectrogram => "spectrogram",
         }
     }
 
@@ -97,6 +101,7 @@ impl Scene {
             Self::Transcode => (900.0, 720.0),
             Self::AiChat => (680.0, 820.0),
             Self::RealtimeAnalyzers => (1120.0, 520.0),
+            Self::Spectrogram => (1180.0, 660.0),
         }
     }
 }
@@ -148,6 +153,7 @@ impl CliArgs {
                         Scene::Transcode,
                         Scene::AiChat,
                         Scene::RealtimeAnalyzers,
+                        Scene::Spectrogram,
                     ] {
                         println!("{}", s.as_str());
                     }
@@ -228,7 +234,7 @@ fn print_help() {
          USAGE:\n  \
            cargo run -p mm-ui --example playground --features devtools,test-support -- [OPTIONS]\n\n\
          OPTIONS:\n  \
-           --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat | realtime-analyzers\n  \
+           --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat | realtime-analyzers | spectrogram\n  \
            --settings-tab <tab> Settings: general | playback | about | providers | skills | mcp (default: providers)\n  \
            --theme <mode>      Theme: dark | light (default: dark)\n  \
            --locale <code>     Locale: en-US | zh-Hans | zh-Hant-HK | zh-Hant-TW | ja | ko | ar | es | fr | ru\n  \
@@ -338,6 +344,29 @@ fn procedural_cover(palette: ([u8; 3], [u8; 3], [u8; 3])) -> Arc<RenderImage> {
         }
     }
     Arc::new(RenderImage::new([Frame::new(img)]))
+}
+
+/// Analyzes a synthetic tone mix so the offline analyzer scene needs no audio files on disk.
+fn spectrogram_fixture(sample_rate: u32, tones: &[f32]) -> mm_audio::SpectrogramData {
+    let frames = (f64::from(sample_rate) * 6.0) as usize;
+    let mut samples = Vec::with_capacity(frames * 2);
+    for frame in 0..frames {
+        let time = frame as f32 / sample_rate as f32;
+        let sample: f32 = tones
+            .iter()
+            .map(|hz| 0.4 * (std::f32::consts::TAU * hz * time).sin())
+            .sum();
+        samples.push(sample);
+        samples.push(sample);
+    }
+    mm_audio::compute_spectrogram_from_pcm(
+        &samples,
+        sample_rate,
+        2,
+        2048,
+        mm_audio::WindowKind::Hann,
+        256,
+    )
 }
 
 struct TrackSpec<'a> {
@@ -873,7 +902,8 @@ fn build_workbench_state(
             | Scene::TrackProperties
             | Scene::Transcode
             | Scene::AiChat
-            | Scene::RealtimeAnalyzers => {}
+            | Scene::RealtimeAnalyzers
+            | Scene::Spectrogram => {}
         }
     });
 
@@ -1102,6 +1132,47 @@ fn mount_scene_root(
                 None,
             )
         }
+        Scene::Spectrogram => {
+            // FLAC 24/96 beside the 48 kHz ALAC fixture, so the specs match the seeded analysis.
+            let (first, second) = (track_ids[0], track_ids[4]);
+            let app = state.read(cx).app().clone();
+            // A true-lossless 96 kHz master beside a 48 kHz file with a ~20 kHz cutoff.
+            app.seed_spectrogram_for_test(
+                first,
+                None,
+                None,
+                Arc::new(spectrogram_fixture(96_000, &[1_000.0, 30_000.0])),
+            );
+            app.seed_spectrogram_for_test(
+                second,
+                None,
+                None,
+                Arc::new(spectrogram_fixture(48_000, &[1_000.0, 18_000.0])),
+            );
+            let tab_id = state.update(cx, |state, cx| {
+                state.open_plugin_tab(
+                    "spectrogram",
+                    DockZoneId::Bottom,
+                    Some("Spectrum Comparison".into()),
+                    serde_json::json!({"trackIds": [first, second]}),
+                    cx,
+                )
+            });
+            let pane = create_plugin_pane(&state, tab_id, window, cx)
+                .downcast::<SpectrogramView>()
+                .expect("registered spectrogram pane");
+            (
+                cx.new(|_| SceneFrame {
+                    state,
+                    title: "Music Manage · Offline Spectrogram Analyzer Scene".into(),
+                    subtitle,
+                    body: pane.into(),
+                    padded: false,
+                })
+                .into(),
+                None,
+            )
+        }
     }
 }
 
@@ -1194,10 +1265,11 @@ fn run_headless_snap(
         handle
     });
 
-    let settings_scene = matches!(cli.scene, Scene::Settings);
-    for _ in 0..if settings_scene { 30 } else { 3 } {
-        if settings_scene {
-            // External Tokio workers need wall time while GPUI hydration polls use its virtual clock.
+    // Settings hydration and the spectrogram's background texture build both depend on external
+    // Tokio workers, so those scenes need wall time while GPUI polls on its virtual clock.
+    let hydrated_scene = matches!(cli.scene, Scene::Settings | Scene::Spectrogram);
+    for _ in 0..if hydrated_scene { 30 } else { 3 } {
+        if hydrated_scene {
             std::thread::sleep(Duration::from_millis(16));
             cx.advance_clock(Duration::from_millis(20));
             cx.run_until_parked();
@@ -1209,7 +1281,7 @@ fn run_headless_snap(
         .expect("draw offscreen playground frame");
     }
 
-    if !settings_scene {
+    if !hydrated_scene {
         cx.run_until_parked();
         for _ in 0..2 {
             cx.update_window(handle, |_, window, cx| {

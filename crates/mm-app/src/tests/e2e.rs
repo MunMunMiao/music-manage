@@ -1208,3 +1208,46 @@ async fn library_agent_playback_and_shell_flow() {
     assert!(std::path::Path::new(exported["path"].as_str().unwrap()).is_file());
     app.dispose().await;
 }
+
+#[tokio::test]
+async fn cue_track_analyzes_only_subtrack_slice() {
+    let test = open_app();
+    let app = &test.app;
+    let source = test.dir.path().join("cue_source.wav");
+    write_wav(&source, 3_000);
+    app.dispatch(
+        "worklists.addPaths",
+        json!({"worklistId": app.db().default_worklist_id(), "paths":[source]}),
+    )
+    .await
+    .unwrap();
+    let track = app
+        .repo()
+        .query_tracks(&mm_core::LibraryQuery::default())
+        .unwrap()
+        .rows
+        .pop()
+        .unwrap();
+    app.db()
+        .with_conn(|conn| {
+            conn.execute(
+                "UPDATE tracks SET cue_start_ms=1000, cue_end_ms=2500 WHERE id=?1",
+                [track.id],
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+    let cancel = mm_audio::DecodeCancelToken::new();
+    let data = app
+        .analyze_spectrogram(track.id, 2_048, mm_audio::WindowKind::Hann, cancel, |_| {})
+        .await
+        .unwrap();
+    let duration = data.stats().duration_secs;
+    assert!(
+        (duration - 1.5).abs() < 0.05,
+        "CUE slice decoded {duration} s instead of 1.5 s"
+    );
+    assert_eq!(data.stats().sample_rate, 44_100);
+    assert_eq!(data.stats().channels, 2);
+}

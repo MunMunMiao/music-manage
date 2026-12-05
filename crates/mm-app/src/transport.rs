@@ -61,6 +61,17 @@ impl PlayerTransport {
         self.player.load_and_play(source, allow_transcode_fallback)
     }
 
+    /// Loads `source` and starts it at `start_seconds`; `false` when rejected.
+    pub fn load_and_play_at(
+        &self,
+        source: AudioTrackSource,
+        allow_transcode_fallback: bool,
+        start_seconds: f64,
+    ) -> bool {
+        self.player
+            .load_and_play_at(source, allow_transcode_fallback, start_seconds)
+    }
+
     pub fn play_next(&self, auto_advance: bool) -> bool {
         self.player.play_next(auto_advance)
     }
@@ -80,6 +91,12 @@ impl PlayerTransport {
     /// Seeks only while the player is still on `expected_generation`.
     pub fn seek_if_generation(&self, seconds: f64, expected_generation: u64) -> bool {
         self.player.seek_if_generation(seconds, expected_generation)
+    }
+
+    /// Seeks and guarantees playback afterwards, atomically and only on `expected_generation`.
+    pub fn seek_and_play_if_generation(&self, seconds: f64, expected_generation: u64) -> bool {
+        self.player
+            .seek_and_play_if_generation(seconds, expected_generation)
     }
 
     pub fn set_volume(&self, volume: f64) {

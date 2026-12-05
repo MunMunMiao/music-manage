@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui_kit::{App, Entity, Pixels, RenderImage, SharedString, Size, WeakEntity, Window};
 use mm_app::AppService;
-use mm_audio::PlayerStateSnapshot;
+use mm_audio::{PlayerStateSnapshot, PlayerStatus};
 use mm_core::{Locale, TabRecord, WorklistSummary};
 use mm_plugin_api::{
     CoverLoad, HostEvent, HostEventBus, HostServices, Invocation, NewTab, NowPlaying,
@@ -308,6 +308,19 @@ impl HostServices for WorkbenchHost {
 
     fn now_playing(&self, cx: &App) -> Option<NowPlaying> {
         Self::now_playing_from_snapshot(self.state.upgrade()?.read(cx).player_snapshot())
+    }
+
+    fn seek_or_play_track(&self, track_id: i64, seconds: f64, cx: &mut App) {
+        let _ = self.state.update(cx, |state, cx| {
+            let snapshot = state.player_snapshot();
+            if snapshot.track_id == Some(track_id)
+                && !matches!(snapshot.status, PlayerStatus::Idle | PlayerStatus::Error)
+            {
+                state.seek_and_play(seconds, cx);
+            } else {
+                state.play_track_at(track_id, seconds, cx);
+            }
+        });
     }
 
     fn run_plugin_command(

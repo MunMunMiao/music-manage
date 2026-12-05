@@ -11,6 +11,7 @@ mod logging;
 mod media_ops;
 mod service;
 mod shell;
+mod spectrogram_ops;
 mod transport;
 mod ui_ops;
 mod validate;

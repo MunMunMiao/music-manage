@@ -653,6 +653,7 @@ fn seek_if_generation_rejects_a_seek_from_before_the_natural_end_reload() {
         assert!(!sim.send(|reply| Cmd::SeekIfGeneration {
             seconds: 0.2,
             expected_generation: ended_generation,
+            resume: false,
             reply,
         }));
         sim.pause();
@@ -663,6 +664,7 @@ fn seek_if_generation_rejects_a_seek_from_before_the_natural_end_reload() {
         assert!(!sim.send(|reply| Cmd::SeekIfGeneration {
             seconds: 0.2,
             expected_generation: before_end,
+            resume: false,
             reply,
         }));
         assert_eq!(player.state(), reloaded);

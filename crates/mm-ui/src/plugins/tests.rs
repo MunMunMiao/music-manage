@@ -589,6 +589,59 @@ fn now_playing_is_none_after_stop_and_kept_while_paused(cx: &mut TestAppContext)
     assert_eq!(*playing_ids.borrow(), [Some(a), Some(a), Some(a), None]);
 }
 
+#[gpui_kit::test]
+fn seek_or_play_track_resumes_paused_current_track_and_loads_other_track_at_offset(
+    cx: &mut TestAppContext,
+) {
+    let Boot { window, state, .. } = boot(cx);
+    let [a, b] = seed_playable_tracks(&state, cx);
+    let host = cx.read(|cx| state.read(cx).plugin_host(None));
+    play_probe_track(window, &state, a, cx);
+
+    // Pause the current track, then audition it at an offset: it must resume, not restart.
+    cx.update(|cx| state.update(cx, WorkbenchState::toggle_play_pause));
+    wait_until(cx, |cx| {
+        cx.read(|cx| state.read(cx).player_worker_idle_for_test())
+    });
+    cx.read(|cx| {
+        assert_eq!(
+            state.read(cx).player_snapshot().status,
+            PlayerStatus::Paused
+        )
+    });
+
+    cx.update(|cx| host.services().seek_or_play_track(a, 12.0, cx));
+    wait_until(cx, |cx| {
+        cx.read(|cx| state.read(cx).player_worker_idle_for_test())
+    });
+    cx.read(|cx| {
+        let snapshot = state.read(cx).player_snapshot();
+        assert_eq!(snapshot.track_id, Some(a));
+        assert_eq!(snapshot.status, PlayerStatus::Playing);
+        assert!(
+            snapshot.current_time >= 12.0,
+            "resumed at {} s",
+            snapshot.current_time
+        );
+    });
+
+    // Another track loads directly at the offset, without flashing from 0 s.
+    cx.update(|cx| host.services().seek_or_play_track(b, 30.0, cx));
+    wait_until(cx, |cx| {
+        cx.read(|cx| state.read(cx).player_worker_idle_for_test())
+    });
+    cx.read(|cx| {
+        let snapshot = state.read(cx).player_snapshot();
+        assert_eq!(snapshot.track_id, Some(b));
+        assert_eq!(snapshot.status, PlayerStatus::Playing);
+        assert!(
+            snapshot.current_time >= 30.0,
+            "loaded at {} s",
+            snapshot.current_time
+        );
+    });
+}
+
 fn record_closed_tabs(
     host: &PluginHost,
     cx: &mut App,
@@ -970,6 +1023,7 @@ fn removed_menu_actions_are_gone(cx: &mut TestAppContext) {
                 "peak-meter",
                 "spectrum",
                 "oscilloscope",
+                "spectrogram",
                 "chat",
                 "transcode",
             ]

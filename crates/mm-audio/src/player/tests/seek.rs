@@ -23,6 +23,7 @@ fn native_seek_never_waits_for_the_callback() {
             Cmd::SeekIfGeneration {
                 seconds: 1.0,
                 expected_generation: player.playback_generation(),
+                resume: false,
                 reply,
             }
         ));
@@ -72,7 +73,7 @@ fn native_seek_refreshes_a_moved_track_while_playing_or_paused() {
         }
 
         assert!(
-            engine.seek_if_generation(0.5, generation),
+            engine.seek_if_generation(0.5, generation, false),
             "{:?}",
             player.state()
         );
@@ -253,7 +254,7 @@ fn repeated_paused_native_seeks_preserve_stereo_frames_and_time() {
         let generation = player.playback_generation();
         let control = control_of(&engine);
         for _ in 0..2 {
-            assert!(engine.seek_if_generation(target, generation));
+            assert!(engine.seek_if_generation(target, generation, false));
             assert_eq!(control.position(), target);
             assert_eq!(player.state().current_time, target);
         }
@@ -368,7 +369,7 @@ fn native_end_during_seek_reopens_the_track_in_the_same_transport_state() {
         let before = player.state();
         let generation = player.playback_generation();
 
-        assert!(engine.seek_if_generation(1.0, generation));
+        assert!(engine.seek_if_generation(1.0, generation, false));
         assert!(old.ended());
         assert!(!Arc::ptr_eq(&control_of(&engine), &old));
         assert_eq!(player.state().status, before.status);
@@ -634,6 +635,84 @@ fn assert_live_eq_boost(player: &AudioPlayer, device: &mut TestDevice) {
         boosted_rms > flat_rms * 2.0,
         "live EQ did not boost the stream: flat={flat_rms}, boosted={boosted_rms}"
     );
+}
+
+#[test]
+fn load_and_play_at_starts_at_requested_offset() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("offset.wav");
+    let mut pcm = [16_384, -8_192].repeat(48_000);
+    pcm.extend([-16_384, 4_096].repeat(48_000));
+    write_wav(&wav, 48_000, 2, &pcm);
+    let source = source_for(&wav, 1, 2.0);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    let (reply, result) = mpsc::channel();
+    assert!(!handle_cmd(
+        &mut engine,
+        Cmd::Load {
+            source: Box::new(source),
+            allow_fallback: false,
+            autoplay: true,
+            start_seconds: 1.0,
+            reply,
+        }
+    ));
+    assert!(result.try_recv().unwrap());
+    assert_eq!(player.state().status, PlayerStatus::Playing);
+    assert_eq!(player.state().current_time, 1.0);
+    assert_eq!(device.pull(2), [-0.5, 0.125]);
+    engine.tick();
+    assert!(player.state().current_time >= 1.0);
+}
+
+#[test]
+fn seek_and_play_if_generation_resumes_paused_track_atomically_and_rejects_stale_generation() {
+    let dir = tempfile::tempdir().unwrap();
+    let wav = dir.path().join("resume.wav");
+    let mut pcm = [16_384, -8_192].repeat(48_000);
+    pcm.extend([-16_384, 4_096].repeat(48_000));
+    write_wav(&wav, 48_000, 2, &pcm);
+    let source = source_for(&wav, 1, 2.0);
+    let player = headless_player();
+    let (mut engine, mut device) = manual_engine(&player);
+    assert!(engine.start_playback(&source, PlaybackStart::LoadAt(0.0), false, false));
+    assert_eq!(player.state().status, PlayerStatus::Paused);
+    let generation = player.playback_generation();
+
+    // A stale generation is rejected and leaves the paused track untouched.
+    let (reply, result) = mpsc::channel();
+    assert!(!handle_cmd(
+        &mut engine,
+        Cmd::SeekIfGeneration {
+            seconds: 1.0,
+            expected_generation: generation + 100,
+            resume: true,
+            reply,
+        }
+    ));
+    assert!(!result.try_recv().unwrap());
+    assert_eq!(player.state().status, PlayerStatus::Paused);
+    assert_eq!(player.state().current_time, 0.0);
+
+    // The matching generation seeks and starts playback atomically.
+    let (reply, result) = mpsc::channel();
+    assert!(!handle_cmd(
+        &mut engine,
+        Cmd::SeekIfGeneration {
+            seconds: 1.0,
+            expected_generation: generation,
+            resume: true,
+            reply,
+        }
+    ));
+    assert!(result.try_recv().unwrap());
+    assert_eq!(player.state().status, PlayerStatus::Playing);
+    assert_eq!(player.state().current_time, 1.0);
+    assert_eq!(player.playback_generation(), generation);
+    assert_eq!(device.pull(2), [-0.5, 0.125]);
+    engine.tick();
+    assert!(player.state().current_time >= 1.0);
 }
 
 #[test]

@@ -975,8 +975,15 @@ mod tests {
                         command: "open"
                     }
                 ));
+                assert!(matches!(
+                    entries[ai + 5].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "spectrogram",
+                        command: "open"
+                    }
+                ));
                 assert_eq!(
-                    entries[ai + 5].label,
+                    entries[ai + 6].label,
                     mm_i18n::t(locale, "shell.titlebar.toggleLeftDock")
                 );
             });

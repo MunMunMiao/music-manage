@@ -349,6 +349,7 @@ impl SimulatedOutput {
             source: Box::new(source),
             allow_fallback: false,
             autoplay,
+            start_seconds: 0.0,
             reply,
         })
     }

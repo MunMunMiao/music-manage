@@ -134,6 +134,9 @@ pub trait HostServices {
     fn bump_ai_catalog(&self, cx: &mut App);
     fn native_dialogs_enabled(&self, cx: &App) -> bool;
     fn now_playing(&self, cx: &App) -> Option<NowPlaying>;
+    /// Auditions `track_id` at `seconds`: seeks the loaded current track and guarantees
+    /// playback, or loads the track directly at the offset.
+    fn seek_or_play_track(&self, track_id: i64, seconds: f64, cx: &mut App);
     fn run_plugin_command(
         &self,
         plugin: &'static str,

@@ -747,7 +747,7 @@ fn scale_parts(value: FreqScale) -> (&'static str, &'static str) {
 
 fn window_parts(value: WindowKind) -> (&'static str, &'static str) {
     match value {
-        WindowKind::Hann => ("spectrum.window.hann", "hann"),
+        WindowKind::Hann | WindowKind::Hamming => ("spectrum.window.hann", "hann"),
         WindowKind::BlackmanHarris => ("spectrum.window.blackmanHarris", "blackmanHarris"),
     }
 }

@@ -39,7 +39,9 @@ pub use menu_row::{
 pub use modal_dialog::{MODAL_SCRIM, ModalDialog, ModalHeader, drawer_backdrop, modal_scrim};
 pub use overlay_layer::dismiss_popup_menu_on_modal;
 pub use panel::{FieldLabel, FieldRow, Panel, SectionHeader};
-pub use plot_canvas::{PlotCanvas, PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
+pub use plot_canvas::{
+    PlotCanvas, PlotPainter, PlotPoint, PlotPointerEvent, PlotRect, PlotScrollEvent, PlotTextAlign,
+};
 pub use segmented_tabs::{MonoSegmentedTab, MonoSegmentedTabs};
 pub use tabs::{NavTab, NavTabs, strip_tab, tab_strip};
 pub use toast::{ToastAction, ToastItem, ToastStack, ToastTone};

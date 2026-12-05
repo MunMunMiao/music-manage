@@ -743,6 +743,7 @@ fn empty_bottom_dock_scrolls_and_keeps_launchers_accessible(cx: &mut TestAppCont
         "empty-new-peak-meter",
         "empty-new-spectrum",
         "empty-new-oscilloscope",
+        "empty-new-spectrogram",
         "empty-new-chat",
         "empty-new-transcode",
     ];

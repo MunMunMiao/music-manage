@@ -175,11 +175,12 @@ pub(super) fn handle_cmd(engine: &mut OutputEngine, cmd: Cmd) -> bool {
             source,
             allow_fallback,
             autoplay,
+            start_seconds,
             reply,
         } => {
             let ok = engine.start_playback(
                 &source,
-                PlaybackStart::LoadAt(0.0),
+                PlaybackStart::LoadAt(start_seconds.max(0.0)),
                 autoplay,
                 allow_fallback,
             );
@@ -224,9 +225,10 @@ pub(super) fn handle_cmd(engine: &mut OutputEngine, cmd: Cmd) -> bool {
         Cmd::SeekIfGeneration {
             seconds,
             expected_generation,
+            resume,
             reply,
         } => {
-            let ok = engine.seek_if_generation(seconds, expected_generation);
+            let ok = engine.seek_if_generation(seconds, expected_generation, resume);
             let _ = reply.send(ok);
             false
         }
@@ -990,13 +992,17 @@ impl OutputEngine {
         publish(&mut model, &self.shared.watch);
     }
 
-    pub(super) fn seek_if_generation(&mut self, seconds: f64, expected_generation: u64) -> bool {
-        self.shared.generation.load(Ordering::SeqCst) == expected_generation && self.seek(seconds)
-    }
-
-    pub(super) fn seek(&mut self, seconds: f64) -> bool {
+    pub(super) fn seek_if_generation(
+        &mut self,
+        seconds: f64,
+        expected_generation: u64,
+        resume: bool,
+    ) -> bool {
+        if self.shared.generation.load(Ordering::SeqCst) != expected_generation {
+            return false;
+        }
         let seek_started = Instant::now();
-        let ok = self.seek_inner(seconds);
+        let ok = self.seek_inner(seconds, resume);
         if ok {
             self.shared
                 .telemetry
@@ -1005,7 +1011,18 @@ impl OutputEngine {
         ok
     }
 
-    fn seek_inner(&mut self, seconds: f64) -> bool {
+    pub(super) fn seek(&mut self, seconds: f64) -> bool {
+        let seek_started = Instant::now();
+        let ok = self.seek_inner(seconds, false);
+        if ok {
+            self.shared
+                .telemetry
+                .record_seek(seek_started.elapsed().as_micros() as u64);
+        }
+        ok
+    }
+
+    fn seek_inner(&mut self, seconds: f64, resume: bool) -> bool {
         let (loaded, duration, status, active, allow) = {
             let model = lock_mutex(&self.shared.model);
             (
@@ -1027,7 +1044,7 @@ impl OutputEngine {
         } else {
             0.0
         };
-        let was_playing = status == PlayerStatus::Playing;
+        let should_play = status == PlayerStatus::Playing || resume;
         if active.cue_stop_ms().is_some() && clamped == duration {
             self.active_stream.take();
             lock_mutex(&self.stream_error).take();
@@ -1093,15 +1110,21 @@ impl OutputEngine {
                     }
                     model.time_hold = false;
                     model.snapshot.current_time = clamped;
+                    if should_play {
+                        model.snapshot.status = PlayerStatus::Playing;
+                    }
                     publish(&mut model, &self.shared.watch);
                 }
-                if was_playing {
+                if should_play {
+                    // A paused load left the voice silent; starting playback here must also
+                    // clear the voice's paused flag, not just un-pause the output stream.
+                    control.paused.store(false, Ordering::Release);
                     let _ = self.ensure_stream_playing();
                 }
                 return true;
             }
         }
-        self.start_playback(&active, PlaybackStart::SeekTo(clamped), was_playing, allow)
+        self.start_playback(&active, PlaybackStart::SeekTo(clamped), should_play, allow)
     }
 
     pub(super) fn apply_gain(&mut self) {

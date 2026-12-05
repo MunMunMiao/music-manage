@@ -87,6 +87,153 @@ pub enum MeterPaletteChoice {
     DarkScope,
 }
 
+/// User-selectable heatmap color palette for the offline acoustic spectrogram plugin.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SpectrogramPaletteChoice {
+    #[default]
+    Spek,
+    Magma,
+    Viridis,
+    Inferno,
+    Mono,
+    DarkScope,
+}
+
+/// Semantic overlay color tokens for spectrogram axes, guides, crosshairs, playhead, and wipe UI.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SpectrogramOverlayTokens {
+    pub bg: RgbaColor,
+    pub plot_border: RgbaColor,
+    pub grid: RgbaColor,
+    pub cutoff_guide: RgbaColor,
+    pub nyquist_guide: RgbaColor,
+    pub axis_label: RgbaColor,
+    pub crosshair: RgbaColor,
+    pub playhead: RgbaColor,
+    pub wipe_line: RgbaColor,
+    pub wipe_handle_bg: RgbaColor,
+    pub wipe_handle_fg: RgbaColor,
+    pub badge_bg: RgbaColor,
+    pub badge_fg: RgbaColor,
+}
+
+const SPEK_STOPS: &[(f32, [u8; 3])] = &[
+    (0.00, [4, 4, 8]),
+    (0.18, [18, 26, 98]),
+    (0.38, [14, 128, 178]),
+    (0.58, [56, 192, 92]),
+    (0.76, [242, 218, 52]),
+    (0.91, [238, 62, 34]),
+    (1.00, [255, 252, 240]),
+];
+
+const MAGMA_STOPS: &[(f32, [u8; 3])] = &[
+    (0.00, [6, 5, 14]),
+    (0.24, [60, 15, 112]),
+    (0.48, [140, 41, 129]),
+    (0.72, [222, 73, 104]),
+    (0.88, [254, 159, 109]),
+    (1.00, [252, 253, 191]),
+];
+
+const VIRIDIS_STOPS: &[(f32, [u8; 3])] = &[
+    (0.00, [18, 12, 48]),
+    (0.25, [59, 82, 139]),
+    (0.50, [33, 145, 140]),
+    (0.75, [94, 201, 98]),
+    (1.00, [253, 231, 37]),
+];
+
+const INFERNO_STOPS: &[(f32, [u8; 3])] = &[
+    (0.00, [4, 4, 10]),
+    (0.25, [87, 16, 110]),
+    (0.52, [187, 55, 84]),
+    (0.78, [249, 142, 9]),
+    (1.00, [252, 255, 164]),
+];
+
+const DARK_SCOPE_STOPS: &[(f32, [u8; 3])] = &[
+    (0.00, [7, 14, 11]),
+    (0.30, [14, 68, 46]),
+    (0.62, [34, 197, 94]),
+    (0.86, [134, 239, 172]),
+    (1.00, [236, 253, 245]),
+];
+
+/// Diverging ramp for `A − B` spectrogram difference maps (`0.0 = -60 dB`, `0.5 = 0 dB`, `1.0 = +60 dB`).
+const DIFF_STOPS: &[(f32, [u8; 3])] = &[
+    (0.00, [249, 115, 22]),
+    (0.25, [154, 52, 18]),
+    (0.47, [26, 28, 34]),
+    (0.50, [22, 24, 30]),
+    (0.53, [26, 28, 34]),
+    (0.75, [14, 165, 233]),
+    (1.00, [186, 244, 255]),
+];
+
+fn interp_stops(stops: &[(f32, [u8; 3])], norm: f32) -> [u8; 3] {
+    let v = if norm.is_finite() {
+        norm.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    for pair in stops.windows(2) {
+        let (t0, c0) = pair[0];
+        let (t1, c1) = pair[1];
+        if v <= t1 {
+            let span = (t1 - t0).max(1.0e-6);
+            let k = ((v - t0) / span).clamp(0.0, 1.0);
+            return [
+                (f32::from(c0[0]) + (f32::from(c1[0]) - f32::from(c0[0])) * k).round() as u8,
+                (f32::from(c0[1]) + (f32::from(c1[1]) - f32::from(c0[1])) * k).round() as u8,
+                (f32::from(c0[2]) + (f32::from(c1[2]) - f32::from(c0[2])) * k).round() as u8,
+            ];
+        }
+    }
+    stops.last().map_or([0, 0, 0], |(_, c)| *c)
+}
+
+/// Maps normalized magnitude (`0.0..=1.0`) to an RGB color for the chosen spectrogram palette.
+///
+/// [`SpectrogramPaletteChoice::Mono`] adapts to light and dark themes (ink-on-paper vs glow-on-black).
+pub fn spectrogram_palette_rgb(
+    palette: SpectrogramPaletteChoice,
+    norm: f32,
+    light_theme: bool,
+) -> [u8; 3] {
+    let v = if norm.is_finite() {
+        norm.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    match palette {
+        SpectrogramPaletteChoice::Spek => interp_stops(SPEK_STOPS, v),
+        SpectrogramPaletteChoice::Magma => interp_stops(MAGMA_STOPS, v),
+        SpectrogramPaletteChoice::Viridis => interp_stops(VIRIDIS_STOPS, v),
+        SpectrogramPaletteChoice::Inferno => interp_stops(INFERNO_STOPS, v),
+        SpectrogramPaletteChoice::DarkScope => interp_stops(DARK_SCOPE_STOPS, v),
+        SpectrogramPaletteChoice::Mono => {
+            let level = if light_theme {
+                (248.0 - v.powf(0.9) * 232.0).round().clamp(0.0, 255.0) as u8
+            } else {
+                (12.0 + v.powf(1.05) * 238.0).round().clamp(0.0, 255.0) as u8
+            };
+            [level, level, level]
+        }
+    }
+}
+
+/// Maps normalized `A − B` difference (`0.0 = -60 dB`, `0.5 = 0 dB`, `1.0 = +60 dB`) to diverging RGB.
+pub fn spectrogram_diff_rgb(delta_norm: f32) -> [u8; 3] {
+    let v = if delta_norm.is_finite() {
+        delta_norm.clamp(0.0, 1.0)
+    } else {
+        0.5
+    };
+    interp_stops(DIFF_STOPS, v)
+}
+
 /// Semantic color tokens for real-time audio meters, spectrum analyzers, and oscilloscopes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeterPaletteTokens {
@@ -421,6 +568,46 @@ impl ThemeTokens {
             MeterPaletteChoice::Monochrome => self.meter_mono,
             MeterPaletteChoice::Classic => self.meter_classic,
             MeterPaletteChoice::DarkScope => self.meter_dark_scope,
+        }
+    }
+
+    /// Overlay tokens for spectrogram axes, guides, crosshairs, playhead, and wipe handles.
+    ///
+    /// Pass `light_plot = true` when the spectrogram itself renders on a light canvas
+    /// (`SpectrogramPaletteChoice::Mono` in light theme); all other palettes paint on dark plots.
+    pub fn spectrogram_overlay(&self, light_plot: bool) -> SpectrogramOverlayTokens {
+        if light_plot {
+            SpectrogramOverlayTokens {
+                bg: self.bg_panel,
+                plot_border: self.border_strong,
+                grid: rgba(0, 0, 0, 0.14),
+                cutoff_guide: rgba(184, 116, 0, 0.55),
+                nyquist_guide: rgba(0, 0, 0, 0.58),
+                axis_label: self.fg_2,
+                crosshair: rgba(16, 16, 16, 0.80),
+                playhead: rgb(0x25, 0x63, 0xeb),
+                wipe_line: rgb(0x18, 0x18, 0x1b),
+                wipe_handle_bg: rgb(0x18, 0x18, 0x1b),
+                wipe_handle_fg: WHITE,
+                badge_bg: rgba(255, 255, 255, 0.84),
+                badge_fg: rgb(0x10, 0x10, 0x10),
+            }
+        } else {
+            SpectrogramOverlayTokens {
+                bg: self.bg_panel,
+                plot_border: self.border_strong,
+                grid: rgba(255, 255, 255, 0.14),
+                cutoff_guide: rgba(250, 204, 21, 0.45),
+                nyquist_guide: rgba(255, 255, 255, 0.72),
+                axis_label: self.fg_2,
+                crosshair: rgba(255, 255, 255, 0.82),
+                playhead: rgb(0x38, 0xbd, 0xf8),
+                wipe_line: WHITE,
+                wipe_handle_bg: WHITE,
+                wipe_handle_fg: rgb(0x18, 0x18, 0x1b),
+                badge_bg: rgba(8, 9, 12, 0.72),
+                badge_fg: WHITE,
+            }
         }
     }
 
@@ -965,5 +1152,83 @@ mod tests {
         );
         let parsed: MeterPaletteChoice = serde_json::from_str("\"classic\"").unwrap();
         assert_eq!(parsed, MeterPaletteChoice::Classic);
+    }
+
+    #[test]
+    fn spectrogram_palette_choice_defaults_to_spek_and_round_trips_camel_case() {
+        assert_eq!(
+            SpectrogramPaletteChoice::default(),
+            SpectrogramPaletteChoice::Spek
+        );
+        assert_eq!(
+            serde_json::to_string(&SpectrogramPaletteChoice::DarkScope).unwrap(),
+            "\"darkScope\""
+        );
+        let parsed: SpectrogramPaletteChoice = serde_json::from_str("\"viridis\"").unwrap();
+        assert_eq!(parsed, SpectrogramPaletteChoice::Viridis);
+    }
+
+    #[test]
+    fn spectrogram_palette_rgb_endpoints_mono_inversion_and_nan_safety() {
+        let luminance = |rgb: [u8; 3]| u32::from(rgb[0]) + u32::from(rgb[1]) + u32::from(rgb[2]);
+        for palette in [
+            SpectrogramPaletteChoice::Spek,
+            SpectrogramPaletteChoice::Magma,
+            SpectrogramPaletteChoice::Viridis,
+            SpectrogramPaletteChoice::Inferno,
+            SpectrogramPaletteChoice::DarkScope,
+        ] {
+            let low = spectrogram_palette_rgb(palette, 0.0, false);
+            let mid = spectrogram_palette_rgb(palette, 0.5, false);
+            let high = spectrogram_palette_rgb(palette, 1.0, false);
+            assert!(
+                luminance(high) > luminance(low),
+                "{palette:?} high must be brighter than low"
+            );
+            assert_eq!(spectrogram_palette_rgb(palette, -2.0, false), low);
+            assert_eq!(spectrogram_palette_rgb(palette, 4.0, false), high);
+            assert_eq!(spectrogram_palette_rgb(palette, f32::NAN, false), low);
+            assert_ne!(mid, [0, 0, 0]);
+        }
+
+        let mono_light_lo = spectrogram_palette_rgb(SpectrogramPaletteChoice::Mono, 0.0, true);
+        let mono_light_hi = spectrogram_palette_rgb(SpectrogramPaletteChoice::Mono, 1.0, true);
+        assert!(mono_light_lo[0] >= 240);
+        assert!(mono_light_hi[0] <= 25);
+
+        let mono_dark_lo = spectrogram_palette_rgb(SpectrogramPaletteChoice::Mono, 0.0, false);
+        let mono_dark_hi = spectrogram_palette_rgb(SpectrogramPaletteChoice::Mono, 1.0, false);
+        assert!(mono_dark_lo[0] <= 20);
+        assert!(mono_dark_hi[0] >= 240);
+    }
+
+    #[test]
+    fn spectrogram_diff_rgb_is_neutral_at_zero_and_diverging_at_extremes() {
+        let neutral = spectrogram_diff_rgb(0.5);
+        assert!(neutral[0].abs_diff(neutral[1]) <= 8);
+        assert!(neutral[1].abs_diff(neutral[2]) <= 12);
+        assert_eq!(spectrogram_diff_rgb(f32::NAN), neutral);
+
+        let pos = spectrogram_diff_rgb(1.0);
+        assert!(
+            pos[2] > pos[0],
+            "positive A-B should lean cyan/blue: {pos:?}"
+        );
+
+        let neg = spectrogram_diff_rgb(0.0);
+        assert!(
+            neg[0] > neg[2],
+            "negative A-B should lean warm orange: {neg:?}"
+        );
+    }
+
+    #[test]
+    fn spectrogram_overlay_tokens_provide_contrasting_crosshair_for_dark_and_light_plots() {
+        let light = ThemeTokens::light();
+        let on_light = light.spectrogram_overlay(true);
+        let on_dark = light.spectrogram_overlay(false);
+        assert!(on_light.crosshair.r < 64);
+        assert!(on_dark.crosshair.r > 200);
+        assert_ne!(on_light.wipe_handle_bg, on_dark.wipe_handle_bg);
     }
 }

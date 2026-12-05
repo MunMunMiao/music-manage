@@ -7386,6 +7386,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "mm-plugin-spectrogram"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "gpui-kit",
+ "image",
+ "mm-audio",
+ "mm-core",
+ "mm-db",
+ "mm-plugin-api",
+ "mm-ui-kit",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "mm-plugin-spectrum"
 version = "0.1.0"
 dependencies = [
@@ -7469,6 +7488,7 @@ dependencies = [
  "mm-plugin-oscilloscope",
  "mm-plugin-peak-meter",
  "mm-plugin-properties",
+ "mm-plugin-spectrogram",
  "mm-plugin-spectrum",
  "mm-plugin-transcode",
  "mm-secrets",

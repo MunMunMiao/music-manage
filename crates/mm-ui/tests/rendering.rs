@@ -1993,7 +1993,11 @@ mod rendering {
         realtime_analyzers_paint_signal_and_dark_scope_pixels();
         println!("passed realtime_analyzers_paint_signal_and_dark_scope_pixels");
 
-        println!("rendering: 20 passed (real offscreen GPU renderer)");
+        println!("running spectrogram_renders_heatmap_diff_and_wipe_pixels");
+        spectrogram_renders_heatmap_diff_and_wipe_pixels();
+        println!("passed spectrogram_renders_heatmap_diff_and_wipe_pixels");
+
+        println!("rendering: 21 passed (real offscreen GPU renderer)");
     }
 
     fn native_image_viewer_backdrop_matches_ts_without_white_root_bleed() {
@@ -2439,5 +2443,329 @@ mod rendering {
             dark_bg[0] < 32 && dark_bg[1] < 32 && dark_bg[2] < 36,
             "DarkScope spectrum background must remain dark inside Light theme; got {dark_bg:?}"
         );
+    }
+
+    fn spectrogram_fixture(sample_rate: u32, tones: &[f32]) -> mm_audio::SpectrogramData {
+        let seconds = 4.0_f64;
+        let frames = (f64::from(sample_rate) * seconds) as usize;
+        let mut samples = Vec::with_capacity(frames * 2);
+        for frame in 0..frames {
+            let time = frame as f32 / sample_rate as f32;
+            let sample: f32 = tones
+                .iter()
+                .map(|hz| 0.4 * (std::f32::consts::TAU * hz * time).sin())
+                .sum();
+            samples.push(sample);
+            samples.push(sample);
+        }
+        mm_audio::compute_spectrogram_from_pcm(
+            &samples,
+            sample_rate,
+            2,
+            2048,
+            mm_audio::WindowKind::Hann,
+            256,
+        )
+    }
+
+    fn settle_spectrogram(harness: &mut ShellHarness, frames: usize) {
+        for _ in 0..frames {
+            harness
+                .cx
+                .advance_clock(std::time::Duration::from_millis(16));
+            harness.cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(6));
+            harness
+                .cx
+                .update_window(harness.handle, |_, window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear(cx);
+                })
+                .expect("workbench");
+        }
+    }
+
+    fn click_spectrogram(harness: &mut ShellHarness, id: &str) {
+        harness
+            .cx
+            .update_window(harness.handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.click(id.to_owned(), cx);
+                window.render_frame(cx);
+            })
+            .expect("workbench");
+    }
+
+    fn choose_spectrogram_option(
+        harness: &mut ShellHarness,
+        tab: &str,
+        trigger: &str,
+        option: &str,
+    ) {
+        click_spectrogram(harness, &format!("spectrogram-{tab}-{trigger}"));
+        click_spectrogram(harness, &format!("spectrogram-{tab}-opt-{option}"));
+    }
+
+    fn find_canvas(harness: &mut ShellHarness, canvas: &str) -> Option<Bounds<Pixels>> {
+        harness
+            .cx
+            .update_window(harness.handle, |_, window, _| {
+                window.try_find(canvas.to_owned()).map(|el| el.bounds())
+            })
+            .expect("workbench")
+    }
+
+    /// Device-pixel plot rect inside a spectrogram canvas (axis gutter, colorbar, time axis).
+    fn spectrogram_plot_area(capture: &Capture, canvas: Bounds<Pixels>) -> (i32, i32, i32, i32) {
+        (
+            capture.device(canvas.left() + px(40.0)),
+            capture.device(canvas.right() - px(28.0)),
+            capture.device(canvas.top()),
+            capture.device(canvas.bottom() - px(16.0)),
+        )
+    }
+
+    fn spectrogram_distinct_colors(capture: &Capture, area: (i32, i32, i32, i32)) -> usize {
+        let (left, right, top, bottom) = area;
+        let mut seen = std::collections::HashSet::new();
+        let mut y = top;
+        while y < bottom {
+            let mut x = left;
+            while x < right {
+                seen.insert(capture.rgb(x, y));
+                x += 5;
+            }
+            y += 5;
+        }
+        seen.len()
+    }
+
+    fn spectrogram_count(
+        capture: &Capture,
+        area: (i32, i32, i32, i32),
+        predicate: impl Fn([i32; 3]) -> bool,
+    ) -> usize {
+        let (left, right, top, bottom) = area;
+        let mut count = 0;
+        let mut y = top;
+        while y < bottom {
+            let mut x = left;
+            while x < right {
+                if predicate(capture.rgb(x, y)) {
+                    count += 1;
+                }
+                x += 2;
+            }
+            y += 2;
+        }
+        count
+    }
+
+    /// Saturated pixels in the strongest single row, so a one-pixel tone line is never missed.
+    fn spectrogram_saturated_row(capture: &Capture, area: (i32, i32, i32, i32)) -> usize {
+        let (left, right, top, bottom) = area;
+        let mut best = 0;
+        for y in top..bottom {
+            let mut count = 0;
+            for x in left..right {
+                let [r, g, b] = capture.rgb(x, y);
+                if r.max(g).max(b) > 150 {
+                    count += 1;
+                }
+            }
+            best = best.max(count);
+        }
+        best
+    }
+
+    fn spectrogram_luma_extreme(
+        capture: &Capture,
+        x0: i32,
+        x1: i32,
+        y0: i32,
+        y1: i32,
+        want_min: bool,
+    ) -> f32 {
+        let mut best = if want_min { f32::MAX } else { f32::MIN };
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let luma = capture.luma(x, y);
+                best = if want_min {
+                    best.min(luma)
+                } else {
+                    best.max(luma)
+                };
+            }
+        }
+        best
+    }
+
+    fn spectrogram_renders_heatmap_diff_and_wipe_pixels() {
+        let mut harness = boot_shell((1280.0, 880.0), ThemePreference::Dark);
+        let ids = harness.track_ids.clone();
+        harness.cx.update(|cx| {
+            let app = harness.state.read(cx).app().clone();
+            app.seed_spectrogram_for_test(
+                ids[0],
+                None,
+                None,
+                Arc::new(spectrogram_fixture(96_000, &[1_000.0, 30_000.0])),
+            );
+            app.seed_spectrogram_for_test(
+                ids[1],
+                None,
+                None,
+                Arc::new(spectrogram_fixture(44_100, &[1_000.0])),
+            );
+        });
+        let tab = harness.cx.update(|cx| {
+            harness.state.update(cx, |state, cx| {
+                state.set_dock_open(DockZoneId::Bottom, true, cx);
+                state.set_bottom_height(420.0, cx);
+                state.open_plugin_tab(
+                    "spectrogram",
+                    DockZoneId::Bottom,
+                    Some("Spectrogram".into()),
+                    json!({"trackIds": [ids[0], ids[1]]}),
+                    cx,
+                )
+            })
+        });
+        let canvas = format!("spectrogram-{tab}-canvas");
+
+        // Wait for the seeded analysis and its GPU textures to paint a real heatmap.
+        let mut bounds = None;
+        for _ in 0..200 {
+            settle_spectrogram(&mut harness, 1);
+            let Some(found) = find_canvas(&mut harness, &canvas) else {
+                continue;
+            };
+            let shot = Capture::take(&mut harness.cx, harness.handle, "spectrogram-settle");
+            let area = spectrogram_plot_area(&shot, found);
+            let top_half = (area.0, area.1, area.2, area.2 + (area.3 - area.2) / 2);
+            // The 30 kHz tone is a one-pixel line, so check the strongest whole row.
+            if spectrogram_distinct_colors(&shot, area) >= 12
+                && spectrogram_saturated_row(&shot, top_half) > 8
+            {
+                bounds = Some(found);
+                break;
+            }
+        }
+        let bounds = bounds.expect("the spectrogram heatmap never painted");
+
+        // Spek palette: a varied, colorful heatmap, not a uniform fill.
+        let spek = Capture::take(&mut harness.cx, harness.handle, "spectrogram-spek");
+        let area = spectrogram_plot_area(&spek, bounds);
+        assert!(
+            spectrogram_distinct_colors(&spek, area) >= 12,
+            "Spek heatmap must paint many distinct colours"
+        );
+        let colorful = spectrogram_count(&spek, area, |[r, g, b]| {
+            r.max(g).max(b) - r.min(g).min(b) > 30
+        });
+        assert!(
+            colorful > 120,
+            "Spek heatmap must paint colorful pixels, got {colorful}"
+        );
+        let (left, right, top, bottom) = area;
+        // The Spek ramp paints high energy as saturated red; the 30 kHz tone sits in the top row's
+        // upper half (48 kHz..24 kHz), so the strongest painted row there proves the heatmap.
+        let top_half = (left, right, top, top + (bottom - top) / 2);
+        let tone_pixels = spectrogram_saturated_row(&spek, top_half);
+        assert!(
+            tone_pixels > 8,
+            "Spek heatmap must paint the 30 kHz tone, saturated pixels {tone_pixels}"
+        );
+
+        // A−B diff: the 96 kHz-only 30 kHz tone must light up cyan against B's floor.
+        click_spectrogram(&mut harness, &format!("spectrogram-{tab}-config-btn"));
+        choose_spectrogram_option(&mut harness, &tab, "compare-layout", "compare-layout-diff");
+        settle_spectrogram(&mut harness, 24);
+        let bounds = find_canvas(&mut harness, &canvas).expect("diff canvas");
+        let diff = Capture::take(&mut harness.cx, harness.handle, "spectrogram-diff");
+        let (left, right, top, bottom) = spectrogram_plot_area(&diff, bounds);
+        let ultrasonic = (left, right, top, top + (bottom - top) * 3 / 5);
+        let cyan = spectrogram_count(&diff, ultrasonic, |[r, _g, b]| b > r + 15 && b > 70);
+        assert!(
+            cyan > 20,
+            "A−B diff must paint a cyan ultrasonic band (30 kHz), got {cyan}"
+        );
+
+        // A/B wipe: the ultrasonic band is bright for A on the left and absent for B on the right.
+        choose_spectrogram_option(&mut harness, &tab, "compare-layout", "compare-layout-wipe");
+        settle_spectrogram(&mut harness, 24);
+        let bounds = find_canvas(&mut harness, &canvas).expect("wipe canvas");
+        let wipe = Capture::take(&mut harness.cx, harness.handle, "spectrogram-wipe");
+        let (left, right, top, bottom) = spectrogram_plot_area(&wipe, bounds);
+        let width = right - left;
+        let height = bottom - top;
+        let band_y = top + (height as f32 * (1.0 - 30_000.0 / 48_000.0)) as i32;
+        let band = (band_y - 4).max(top)..(band_y + 4).min(bottom);
+        let left_luma = spectrogram_luma_extreme(
+            &wipe,
+            left + width / 10,
+            left + width * 4 / 10,
+            band.start,
+            band.end,
+            false,
+        );
+        let right_luma = spectrogram_luma_extreme(
+            &wipe,
+            left + width * 6 / 10,
+            left + width * 9 / 10,
+            band.start,
+            band.end,
+            true,
+        );
+        assert!(
+            left_luma - right_luma > 20.0,
+            "wipe must paint A's 30 kHz energy on the left and B's floor on the right; \
+             left={left_luma}, right={right_luma}"
+        );
+
+        // Mono palette inverts between a light and a dark plot at the same high-energy pixel.
+        choose_spectrogram_option(&mut harness, &tab, "palette", "palette-mono");
+        click_spectrogram(&mut harness, &format!("spectrogram-{tab}-config-btn"));
+
+        harness.cx.update(|cx| {
+            harness
+                .state
+                .update(cx, |state, cx| state.set_theme(ThemePreference::Light, cx));
+        });
+        settle_spectrogram(&mut harness, 24);
+        let light_bounds = find_canvas(&mut harness, &canvas).expect("mono light canvas");
+        let light = Capture::take(&mut harness.cx, harness.handle, "spectrogram-mono-light");
+
+        harness.cx.update(|cx| {
+            harness
+                .state
+                .update(cx, |state, cx| state.set_theme(ThemePreference::Dark, cx));
+        });
+        settle_spectrogram(&mut harness, 24);
+        let bounds = find_canvas(&mut harness, &canvas).expect("mono dark canvas");
+        let dark = Capture::take(&mut harness.cx, harness.handle, "spectrogram-mono-dark");
+
+        let tone_band = |capture: &Capture, canvas: Bounds<Pixels>| {
+            let (left, right, top, bottom) = spectrogram_plot_area(capture, canvas);
+            let width = right - left;
+            let height = bottom - top;
+            let band_y = top + (height as f32 * (1.0 - 30_000.0 / 48_000.0)) as i32;
+            (
+                left + width / 4,
+                left + width * 35 / 100,
+                (band_y - 6).max(top),
+                (band_y + 6).min(bottom),
+            )
+        };
+        let (lx0, lx1, ly0, ly1) = tone_band(&light, light_bounds);
+        let light_tone = spectrogram_luma_extreme(&light, lx0, lx1, ly0, ly1, true);
+        let (dx0, dx1, dy0, dy1) = tone_band(&dark, bounds);
+        let dark_tone = spectrogram_luma_extreme(&dark, dx0, dx1, dy0, dy1, false);
+        assert!(
+            dark_tone - light_tone >= 100.0,
+            "Mono palette must invert high-energy pixels between themes; \
+             dark={dark_tone}, light={light_tone}"
+        );
+        light.maybe_dump_diff(&dark, "spectrogram-mono-theme-inversion");
     }
 }

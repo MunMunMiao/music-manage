@@ -27,7 +27,7 @@ use mm_ui_kit::theme::MonoTheme;
 /// Track context menu: minimum width and height cap (it also leaves `SPACE_16` of the
 /// window height free).
 const ROW_MENU_MIN_W: gpui_kit::Pixels = px(220.);
-const ROW_MENU_MAX_H: gpui_kit::Pixels = px(630.);
+const ROW_MENU_MAX_H: gpui_kit::Pixels = px(720.);
 /// Worklist / column submenus.
 const SUBMENU_MIN_W: gpui_kit::Pixels = px(180.);
 const SUBMENU_MAX_H: gpui_kit::Pixels = px(320.);

@@ -284,6 +284,7 @@ enum Cmd {
         source: Box<AudioTrackSource>,
         allow_fallback: bool,
         autoplay: bool,
+        start_seconds: f64,
         reply: Sender<bool>,
     },
     PlayNext {
@@ -312,6 +313,7 @@ enum Cmd {
     SeekIfGeneration {
         seconds: f64,
         expected_generation: u64,
+        resume: bool,
         reply: Sender<bool>,
     },
     ApplyGain {
@@ -513,11 +515,21 @@ impl AudioPlayer {
     }
 
     pub fn load_and_play(&self, source: AudioTrackSource, allow_transcode_fallback: bool) -> bool {
-        self.call_load(source, allow_transcode_fallback, true)
+        self.call_load(source, allow_transcode_fallback, true, 0.0)
     }
 
     pub fn load_track(&self, source: AudioTrackSource, allow_transcode_fallback: bool) -> bool {
-        self.call_load(source, allow_transcode_fallback, false)
+        self.call_load(source, allow_transcode_fallback, false, 0.0)
+    }
+
+    /// Loads and immediately plays `source`, starting at `start_seconds` instead of `0.0`.
+    pub fn load_and_play_at(
+        &self,
+        source: AudioTrackSource,
+        allow_transcode_fallback: bool,
+        start_seconds: f64,
+    ) -> bool {
+        self.call_load(source, allow_transcode_fallback, true, start_seconds)
     }
 
     pub fn play_next(&self, auto_advance: bool) -> bool {
@@ -553,9 +565,24 @@ impl AudioPlayer {
 
     /// Seeks only if `expected_generation` still matches on the output thread.
     pub fn seek_if_generation(&self, seconds: f64, expected_generation: u64) -> bool {
+        self.call_seek_if_generation(seconds, expected_generation, false)
+    }
+
+    /// Seeks and guarantees playback afterwards, atomically and only if the generation matches.
+    pub fn seek_and_play_if_generation(&self, seconds: f64, expected_generation: u64) -> bool {
+        self.call_seek_if_generation(seconds, expected_generation, true)
+    }
+
+    fn call_seek_if_generation(
+        &self,
+        seconds: f64,
+        expected_generation: u64,
+        resume: bool,
+    ) -> bool {
         self.call_bool(|reply| Cmd::SeekIfGeneration {
             seconds,
             expected_generation,
+            resume,
             reply,
         })
     }
@@ -633,11 +660,18 @@ impl AudioPlayer {
         publish(&mut model, &self.shared.watch);
     }
 
-    fn call_load(&self, source: AudioTrackSource, allow_fallback: bool, autoplay: bool) -> bool {
+    fn call_load(
+        &self,
+        source: AudioTrackSource,
+        allow_fallback: bool,
+        autoplay: bool,
+        start_seconds: f64,
+    ) -> bool {
         self.call_bool(|reply| Cmd::Load {
             source: Box::new(source),
             allow_fallback,
             autoplay,
+            start_seconds,
             reply,
         })
     }

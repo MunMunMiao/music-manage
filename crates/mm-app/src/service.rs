@@ -36,6 +36,7 @@ use crate::shell::{
     DesktopShellHooks, HeadlessDesktopShellHooks, ProductionDesktopShellHooks, QuitGuard,
     is_safe_external_url,
 };
+use crate::spectrogram_ops::SpectrogramCache;
 use crate::transport::PlayerTransport;
 use crate::validate::stream_params;
 
@@ -338,6 +339,8 @@ struct AppInner {
     playback_cache: PlaybackCache,
     media_operations: Arc<MediaOperations>,
     transport: PlayerTransport,
+    /// Bounded LRU of analyzed spectrograms keyed by track, file stamp and FFT settings.
+    spectrogram_cache: Mutex<SpectrogramCache>,
     providers: ProvidersRepository,
     skills: SkillsService,
     persistence: ChatPersistence,
@@ -570,6 +573,7 @@ impl AppService {
                 playback_cache,
                 media_operations,
                 transport: PlayerTransport::new(audio),
+                spectrogram_cache: Mutex::new(SpectrogramCache::default()),
                 providers,
                 skills,
                 persistence,
@@ -664,6 +668,15 @@ impl AppService {
 
     pub(crate) fn media_operations(&self) -> &MediaOperations {
         &self.inner.media_operations
+    }
+
+    /// The spectrogram LRU, locked. Poisoning is ignored: the cache holds no invariant across
+    /// the lock, so a panic in one analysis must not disable later ones.
+    pub(crate) fn spectrogram_cache(&self) -> MutexGuard<'_, SpectrogramCache> {
+        self.inner
+            .spectrogram_cache
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
     }
 
     pub async fn scan_root(
@@ -1115,7 +1128,7 @@ impl AppService {
         }));
     }
 
-    fn track_detail(&self, track_id: i64) -> Result<TrackDetail, RpcErrorPayload> {
+    pub(crate) fn track_detail(&self, track_id: i64) -> Result<TrackDetail, RpcErrorPayload> {
         self.track_detail_optional(track_id)?
             .ok_or_else(|| not_found(format!("Track {track_id} not found"), None))
     }
@@ -1170,7 +1183,7 @@ fn native_for_track(track: &TrackDetail) -> Option<&'static str> {
     }
 }
 
-fn readable_file(path: &Path) -> bool {
+pub(crate) fn readable_file(path: &Path) -> bool {
     path.is_absolute() && path.is_file() && std::fs::File::open(path).is_ok()
 }
 
@@ -1185,7 +1198,7 @@ fn file_stamp_from_meta(meta: &std::fs::Metadata) -> (i64, i64) {
     (size, mtime)
 }
 
-fn file_stamp(path: &Path) -> Result<(i64, i64), RpcErrorPayload> {
+pub(crate) fn file_stamp(path: &Path) -> Result<(i64, i64), RpcErrorPayload> {
     let meta = std::fs::metadata(path).map_err(map_domain_error_to_rpc)?;
     Ok(file_stamp_from_meta(&meta))
 }

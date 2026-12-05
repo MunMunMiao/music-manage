@@ -10,7 +10,7 @@ use mm_core::{RpcErrorCode, RpcErrorPayload};
 use serde_json::json;
 
 use super::support::open_app;
-use crate::{AppService, AppServiceConfig, DesktopShellHooks};
+use crate::{AppService, AppServiceConfig, DesktopShellHooks, PlayerTransport};
 
 /// Analyser plugins read the real-time tap through the transport, never an engine handle.
 #[cfg(feature = "test-support")]
@@ -28,6 +28,34 @@ fn transport_exposes_audio_tap_without_engine_handle() {
     assert!(snapshot.signal_active);
     assert!(tap.is_signal_active());
     drop(lease);
+}
+
+/// Point playback and the seeded spectrogram are reachable without an engine handle.
+#[test]
+fn transport_and_spectrogram_are_narrow_without_engine_handles() {
+    let test = open_app();
+    let app = &test.app;
+    let transport = app.transport();
+    let _: fn(&PlayerTransport, mm_audio::AudioTrackSource, bool, f64) -> bool =
+        PlayerTransport::load_and_play_at;
+    let _: fn(&PlayerTransport, f64, u64) -> bool = PlayerTransport::seek_and_play_if_generation;
+    // Nothing is loaded, so the generation-guarded seek is rejected rather than panicking.
+    assert!(!transport.seek_and_play_if_generation(1.0, transport.playback_generation()));
+
+    let data = Arc::new(mm_audio::compute_spectrogram_from_pcm(
+        &vec![0.0f32; 8_192],
+        48_000,
+        1,
+        2_048,
+        mm_audio::WindowKind::Hann,
+        64,
+    ));
+    app.seed_spectrogram_for_test(7, None, None, Arc::clone(&data));
+    let cancel = mm_audio::DecodeCancelToken::new();
+    let analyzed = app
+        .analyze_spectrogram_blocking(7, 2_048, mm_audio::WindowKind::Hann, &cancel, |_| {})
+        .unwrap();
+    assert!(Arc::ptr_eq(&analyzed, &data));
 }
 
 #[tokio::test]

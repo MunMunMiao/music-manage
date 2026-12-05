@@ -398,6 +398,15 @@ impl WorkbenchState {
     }
 
     pub fn seek(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        self.seek_with_resume(seconds, false, cx);
+    }
+
+    /// Seeks the loaded track and guarantees it ends up playing (click-to-audition).
+    pub fn seek_and_play(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        self.seek_with_resume(seconds, true, cx);
+    }
+
+    fn seek_with_resume(&mut self, seconds: f64, resume: bool, cx: &mut Context<Self>) {
         let Some(track_id) = self.player_snapshot.track_id else {
             return;
         };
@@ -405,6 +414,10 @@ impl WorkbenchState {
             return;
         }
         let seconds = seconds.clamp(0.0, self.player_snapshot.duration.max(0.0));
+        // Optimistic: the seek command resumes playback atomically on the output thread.
+        if resume && self.player_snapshot.status == PlayerStatus::Paused {
+            self.update_player_snapshot(|player| player.status = PlayerStatus::Playing, cx);
+        }
         let expected_loop = self.observed_loop_revision;
         let clock = self.playback_clock.clone();
         let (expected_generation, manual_revision) = {
@@ -434,7 +447,11 @@ impl WorkbenchState {
                     if let Some(before_seek) = before_seek {
                         before_seek();
                     }
-                    let applied = player.seek_if_generation(seconds, expected_generation);
+                    let applied = if resume {
+                        player.seek_and_play_if_generation(seconds, expected_generation)
+                    } else {
+                        player.seek_if_generation(seconds, expected_generation)
+                    };
                     let mut clock = clock.lock().expect("playback clock");
                     if !applied {
                         clock.loop_revision = clock.loop_revision.wrapping_add(1);

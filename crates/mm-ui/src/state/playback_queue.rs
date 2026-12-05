@@ -4,9 +4,22 @@ use super::*;
 
 impl WorkbenchState {
     pub fn play_track(&mut self, track_id: i64, cx: &mut Context<Self>) {
+        self.play_track_at(track_id, 0.0, cx);
+    }
+
+    /// Loads `track_id` and starts it at `start_seconds` (click-to-audition), instead of the
+    /// brief 0 s start a later seek would cause.
+    pub fn play_track_at(&mut self, track_id: i64, start_seconds: f64, cx: &mut Context<Self>) {
+        let start_seconds = if start_seconds.is_finite() {
+            start_seconds.max(0.0)
+        } else {
+            0.0
+        };
         let query = self.project_playback_queue();
         self.project_track(track_id, true, cx);
         self.sync_selection_slice(cx);
+        self.player_snapshot.current_time = start_seconds;
+        self.published_playback_position = Some((Some(track_id), start_seconds));
         let fallback = self.settings.playback.transcode_fallback;
         let clock = self.playback_clock.clone();
         self.enqueue_player(
@@ -24,8 +37,11 @@ impl WorkbenchState {
                 Ok(details.first().map(|detail| {
                     let player = app.transport();
                     PlaybackClock::reposition(&clock, player, || {
-                        player
-                            .load_and_play(AudioTrackSource::from_track_row(&detail.row), fallback);
+                        player.load_and_play_at(
+                            AudioTrackSource::from_track_row(&detail.row),
+                            fallback,
+                            start_seconds,
+                        );
                     });
                 }))
             },

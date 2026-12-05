@@ -58,6 +58,7 @@ mm-plugin-cover-viewer = { path = "crates/plugins/cover-viewer", version = "=0.1
 mm-plugin-oscilloscope = { path = "crates/plugins/oscilloscope", version = "=0.1.0" }
 mm-plugin-peak-meter = { path = "crates/plugins/peak-meter", version = "=0.1.0" }
 mm-plugin-properties = { path = "crates/plugins/properties", version = "=0.1.0" }
+mm-plugin-spectrogram = { path = "crates/plugins/spectrogram", version = "=0.1.0" }
 mm-plugin-spectrum = { path = "crates/plugins/spectrum", version = "=0.1.0" }
 mm-plugin-transcode = { path = "crates/plugins/transcode", version = "=0.1.0" }
 
@@ -93,6 +94,8 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 url = "2"
 image = "0.25"
+# Pure-Rust Unicode/CJK/RTL text shaping and rasterization for PNG export; already in Cargo.lock via gpui.
+cosmic-text = "0.19.0"
 futures = "0.3"
 cmake = "0.1"
 cc = "1"

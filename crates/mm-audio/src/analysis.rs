@@ -365,6 +365,7 @@ pub enum WindowKind {
     #[default]
     Hann,
     BlackmanHarris,
+    Hamming,
 }
 
 /// Frequency-axis mapping.
@@ -451,7 +452,7 @@ fn sanitize_fft_size(size: usize) -> usize {
         .unwrap_or(8192)
 }
 
-fn build_window(kind: WindowKind, size: usize) -> Vec<f32> {
+pub(crate) fn build_window(kind: WindowKind, size: usize) -> Vec<f32> {
     let denominator = (size.saturating_sub(1)).max(1) as f32;
     (0..size)
         .map(|index| {
@@ -463,13 +464,14 @@ fn build_window(kind: WindowKind, size: usize) -> Vec<f32> {
                     0.358_75 - 0.488_29 * phase.cos() + 0.141_28 * (2.0 * phase).cos()
                         - 0.011_68 * (3.0 * phase).cos()
                 }
+                WindowKind::Hamming => 0.54 - 0.46 * phase.cos(),
             }
         })
         .collect()
 }
 
 /// In-place iterative radix-2 Cooley-Tukey FFT. `re` and `im` are the same power-of-two length.
-fn fft_in_place(re: &mut [f32], im: &mut [f32]) {
+pub(crate) fn fft_in_place(re: &mut [f32], im: &mut [f32]) {
     let n = re.len().min(im.len());
     if n < 2 || !n.is_power_of_two() {
         return;

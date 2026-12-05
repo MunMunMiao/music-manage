@@ -38,6 +38,7 @@ fn merged_english_catalog_area_counts_snapshot() {
     settings: 99
     shell: 98
     skills: 44
+    spectrogram: 66
     spectrum: 44
     transcode: 47
     ");

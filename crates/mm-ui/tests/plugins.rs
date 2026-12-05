@@ -14,6 +14,8 @@ mod oscilloscope;
 mod peak_meter;
 #[path = "plugins/properties.rs"]
 mod properties;
+#[path = "plugins/spectrogram.rs"]
+mod spectrogram;
 #[path = "plugins/spectrum.rs"]
 mod spectrum;
 #[path = "plugins/transcode.rs"]

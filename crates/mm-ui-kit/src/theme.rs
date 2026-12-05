@@ -11,7 +11,8 @@ use gpui_kit::component::{ActiveTheme as _, Theme, ThemeMode};
 use gpui_kit::{App, FontFeatures, Hsla, Pixels, SharedString, hsla, px};
 use mm_core::{
     Locale, MeterPaletteChoice, MeterPaletteTokens, RADIUS_LG, RADIUS_MD, RADIUS_SM, RADIUS_XL,
-    RgbaColor, SupportedPlatform, ThemePreference, ThemeTokens, current_platform,
+    RgbaColor, SpectrogramOverlayTokens, SupportedPlatform, ThemePreference, ThemeTokens,
+    current_platform,
 };
 use mm_i18n::is_rtl_locale;
 use std::sync::Arc;
@@ -118,6 +119,47 @@ impl MeterPalette {
             rms_marker: rgba_to_hsla(tokens.rms_marker),
             peak_cap: rgba_to_hsla(tokens.peak_cap),
             series: tokens.series.map(rgba_to_hsla),
+        }
+    }
+}
+
+/// Spectrogram axis, guide, crosshair, playhead, and wipe-handle palette in GPUI HSLA.
+///
+/// Mirrors [`SpectrogramOverlayTokens`] one-to-one so the spectrogram plugin never builds
+/// colours from raw channels (guardrail Rule 9).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpectrogramOverlayPalette {
+    pub bg: Hsla,
+    pub plot_border: Hsla,
+    pub grid: Hsla,
+    pub cutoff_guide: Hsla,
+    pub nyquist_guide: Hsla,
+    pub axis_label: Hsla,
+    pub crosshair: Hsla,
+    pub playhead: Hsla,
+    pub wipe_line: Hsla,
+    pub wipe_handle_bg: Hsla,
+    pub wipe_handle_fg: Hsla,
+    pub badge_bg: Hsla,
+    pub badge_fg: Hsla,
+}
+
+impl SpectrogramOverlayPalette {
+    fn from_tokens(tokens: SpectrogramOverlayTokens) -> Self {
+        Self {
+            bg: rgba_to_hsla(tokens.bg),
+            plot_border: rgba_to_hsla(tokens.plot_border),
+            grid: rgba_to_hsla(tokens.grid),
+            cutoff_guide: rgba_to_hsla(tokens.cutoff_guide),
+            nyquist_guide: rgba_to_hsla(tokens.nyquist_guide),
+            axis_label: rgba_to_hsla(tokens.axis_label),
+            crosshair: rgba_to_hsla(tokens.crosshair),
+            playhead: rgba_to_hsla(tokens.playhead),
+            wipe_line: rgba_to_hsla(tokens.wipe_line),
+            wipe_handle_bg: rgba_to_hsla(tokens.wipe_handle_bg),
+            wipe_handle_fg: rgba_to_hsla(tokens.wipe_handle_fg),
+            badge_bg: rgba_to_hsla(tokens.badge_bg),
+            badge_fg: rgba_to_hsla(tokens.badge_fg),
         }
     }
 }
@@ -273,6 +315,19 @@ impl MonoTheme {
             MeterPaletteChoice::Classic => self.meter_classic,
             MeterPaletteChoice::DarkScope => self.meter_dark_scope,
         }
+    }
+
+    /// Overlay palette for spectrogram axes, guides, crosshairs, playhead, and wipe handles.
+    ///
+    /// Pass `light_plot = true` when the heatmap itself is light (the `Mono` palette in a
+    /// light theme); every other palette paints on a dark plot.
+    pub fn spectrogram_overlay(&self, light_plot: bool) -> SpectrogramOverlayPalette {
+        let tokens = if self.is_dark {
+            ThemeTokens::dark()
+        } else {
+            ThemeTokens::light()
+        };
+        SpectrogramOverlayPalette::from_tokens(tokens.spectrogram_overlay(light_plot))
     }
 }
 
@@ -720,6 +775,60 @@ mod tests {
                 assert_eq!(cx.theme().radius_lg, px(12.));
             }
         });
+    }
+
+    #[test]
+    fn spectrogram_overlay_palette_projects_dark_and_light_plot_tokens() {
+        for dark in [false, true] {
+            let theme = resolve(dark);
+            let tokens = if dark {
+                ThemeTokens::dark()
+            } else {
+                ThemeTokens::light()
+            };
+            for light_plot in [false, true] {
+                let expected = tokens.spectrogram_overlay(light_plot);
+                let palette = theme.spectrogram_overlay(light_plot);
+                for (name, actual, token) in [
+                    ("bg", palette.bg, expected.bg),
+                    ("plot_border", palette.plot_border, expected.plot_border),
+                    ("grid", palette.grid, expected.grid),
+                    ("cutoff_guide", palette.cutoff_guide, expected.cutoff_guide),
+                    (
+                        "nyquist_guide",
+                        palette.nyquist_guide,
+                        expected.nyquist_guide,
+                    ),
+                    ("axis_label", palette.axis_label, expected.axis_label),
+                    ("crosshair", palette.crosshair, expected.crosshair),
+                    ("playhead", palette.playhead, expected.playhead),
+                    ("wipe_line", palette.wipe_line, expected.wipe_line),
+                    (
+                        "wipe_handle_bg",
+                        palette.wipe_handle_bg,
+                        expected.wipe_handle_bg,
+                    ),
+                    (
+                        "wipe_handle_fg",
+                        palette.wipe_handle_fg,
+                        expected.wipe_handle_fg,
+                    ),
+                    ("badge_bg", palette.badge_bg, expected.badge_bg),
+                    ("badge_fg", palette.badge_fg, expected.badge_fg),
+                ] {
+                    assert_eq!(
+                        actual,
+                        rgba_to_hsla(token),
+                        "{name} (dark={dark}, light_plot={light_plot})"
+                    );
+                }
+            }
+            // A light plot needs ink-dark overlays; a dark plot needs light ones.
+            assert_ne!(
+                theme.spectrogram_overlay(true).crosshair,
+                theme.spectrogram_overlay(false).crosshair
+            );
+        }
     }
 
     #[test]
