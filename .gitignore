@@ -6,7 +6,7 @@
 /main
 /docs/superpowers/audits/
 
-# Merged per-locale message catalogs (mm-i18n builds directly from messages/parts/*.json into OUT_DIR)
+# Merged per-locale message catalogs (rv-i18n builds directly from messages/parts/*.json into OUT_DIR)
 /messages/*.json
 
 # Cargo build output
