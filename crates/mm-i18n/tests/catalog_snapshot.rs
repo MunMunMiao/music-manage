@@ -29,6 +29,7 @@ fn merged_english_catalog_area_counts_snapshot() {
     coverViewer: 8
     inspector: 76
     library: 125
+    lyrics: 82
     mcp: 86
     oscilloscope: 37
     peakMeter: 38

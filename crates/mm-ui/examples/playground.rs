@@ -36,6 +36,7 @@ use mm_core::{
 };
 use mm_db::NewTrack;
 use mm_plugin_chat::test_support::ChatView;
+use mm_plugin_lyrics::LyricsView;
 use mm_plugin_oscilloscope::test_support::OscilloscopeView;
 use mm_plugin_peak_meter::test_support::PeakMeterView;
 use mm_plugin_properties::SingleView;
@@ -45,7 +46,7 @@ use mm_plugin_transcode::TranscodeView;
 use mm_ui::layout::UnifiedFooter;
 use mm_ui::settings::SettingsDialogView;
 use mm_ui::state::{SettingsTab, WorkbenchState};
-use mm_ui::test_support::{create_plugin_pane, plugin_host};
+use mm_ui::test_support::{create_plugin_pane, plugin_host, write_wav};
 use mm_ui::{AppRootView, actions};
 use mm_ui_kit::theme;
 use serde_json::json;
@@ -60,6 +61,7 @@ enum Scene {
     AiChat,
     RealtimeAnalyzers,
     Spectrogram,
+    Lyrics,
 }
 
 impl Scene {
@@ -73,8 +75,9 @@ impl Scene {
             "chat" | "ai-chat" => Ok(Self::AiChat),
             "analyzers" | "realtime-analyzers" => Ok(Self::RealtimeAnalyzers),
             "spectrogram" => Ok(Self::Spectrogram),
+            "lyrics" => Ok(Self::Lyrics),
             other => Err(format!(
-                "unknown scene {other:?}; expected one of: shell, settings, player-footer, track-properties, transcode, ai-chat, realtime-analyzers, spectrogram"
+                "unknown scene {other:?}; expected one of: shell, settings, player-footer, track-properties, transcode, ai-chat, realtime-analyzers, spectrogram, lyrics"
             )),
         }
     }
@@ -89,6 +92,7 @@ impl Scene {
             Self::AiChat => "ai-chat",
             Self::RealtimeAnalyzers => "realtime-analyzers",
             Self::Spectrogram => "spectrogram",
+            Self::Lyrics => "lyrics",
         }
     }
 
@@ -102,6 +106,7 @@ impl Scene {
             Self::AiChat => (680.0, 820.0),
             Self::RealtimeAnalyzers => (1120.0, 520.0),
             Self::Spectrogram => (1180.0, 660.0),
+            Self::Lyrics => (820.0, 720.0),
         }
     }
 }
@@ -154,6 +159,7 @@ impl CliArgs {
                         Scene::AiChat,
                         Scene::RealtimeAnalyzers,
                         Scene::Spectrogram,
+                        Scene::Lyrics,
                     ] {
                         println!("{}", s.as_str());
                     }
@@ -234,7 +240,7 @@ fn print_help() {
          USAGE:\n  \
            cargo run -p mm-ui --example playground --features devtools,test-support -- [OPTIONS]\n\n\
          OPTIONS:\n  \
-           --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat | realtime-analyzers | spectrogram\n  \
+           --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat | realtime-analyzers | spectrogram | lyrics\n  \
            --settings-tab <tab> Settings: general | playback | about | providers | skills | mcp (default: providers)\n  \
            --theme <mode>      Theme: dark | light (default: dark)\n  \
            --locale <code>     Locale: en-US | zh-Hans | zh-Hant-HK | zh-Hant-TW | ja | ko | ar | es | fr | ru\n  \
@@ -898,6 +904,10 @@ fn build_workbench_state(
             Scene::Settings => {
                 state.open_settings(cli.settings_tab, cx);
             }
+            Scene::Lyrics => {
+                state.set_dock_open(DockZoneId::Right, true, cx);
+                state.set_dock_width(DockZoneId::Right, 520.0, cx);
+            }
             Scene::PlayerFooter
             | Scene::TrackProperties
             | Scene::Transcode
@@ -1165,6 +1175,91 @@ fn mount_scene_root(
                 cx.new(|_| SceneFrame {
                     state,
                     title: "Music Manage · Offline Spectrogram Analyzer Scene".into(),
+                    subtitle,
+                    body: pane.into(),
+                    padded: false,
+                })
+                .into(),
+                None,
+            )
+        }
+        Scene::Lyrics => {
+            // A real file plus a bilingual sidecar keeps the offline scene self-contained.
+            let dir = std::env::temp_dir().join("mm-playground-lyrics");
+            std::fs::create_dir_all(&dir).expect("create lyrics fixture dir");
+            let wav = dir.join("Nocturne.wav");
+            write_wav(&wav);
+            std::fs::write(
+                wav.with_extension("lrc"),
+                "[ti:Nocturne]\n[00:01.00]Blue in Green\n[00:01.00]蓝绿之间\n\
+                 [00:02.50]A waltz in the rain\n[00:02.50]雨中的华尔兹\n\
+                 [00:04.00]The night is young\n[00:04.00]夜色正浓\n\
+                 [00:06.00]And so are we\n[00:06.00]我们也是\n",
+            )
+            .expect("write lyrics sidecar");
+
+            let mut track = make_track(TrackSpec {
+                idx: 7,
+                title: "Nocturne · 夜曲",
+                artist: "Miles Davis / 戴维斯",
+                album: "Kind of Blue",
+                genre: "Jazz",
+                year: 2026,
+                format: ("wav", "pcm_s16le"),
+                sample_rate: 44_100,
+                bit_depth: Some(16),
+                bitrate: 1_411,
+                duration_ms: 10_000,
+                cue: false,
+                writable: true,
+            });
+            track.path = wav.to_string_lossy().into_owned();
+            track.track_key = "playground-lyrics".into();
+            track.container = "wav".into();
+            track.codec = "pcm_s16le".into();
+            track.sample_rate = Some(44_100);
+            track.channels = Some(2);
+            track.duration_ms = 10_000;
+
+            let app = state.read(cx).app().clone();
+            let report = app
+                .repo()
+                .upsert_tracks(std::slice::from_ref(&track))
+                .expect("seed lyrics fixture");
+            let id = report.track_ids_by_key["playground-lyrics"];
+            let worklist = state.read(cx).active_worklist_id().expect("worklist");
+            app.add_tracks(&mm_core::WorklistTracksParams {
+                worklist_id: worklist,
+                track_ids: vec![id],
+            })
+            .expect("add lyrics fixture to the worklist");
+
+            let tab = state.update(cx, |state, cx| {
+                state.reload_tracks_sync(cx);
+                let row = state.track_by_id(id).cloned();
+                let mut snap = state.player_snapshot().clone();
+                snap.status = PlayerStatus::Playing;
+                snap.track_id = Some(id);
+                snap.title = "Nocturne · 夜曲".into();
+                snap.artist = Some("Miles Davis / 戴维斯".into());
+                snap.duration = 10.0;
+                snap.current_time = 4.0;
+                state.set_playback_preview(snap, row, cx);
+                state.open_plugin_tab(
+                    "lyrics",
+                    DockZoneId::Right,
+                    Some("Lyrics · Nocturne".into()),
+                    json!({"follow": true}),
+                    cx,
+                )
+            });
+            let pane = create_plugin_pane(&state, tab, window, cx)
+                .downcast::<LyricsView>()
+                .expect("registered lyrics pane");
+            (
+                cx.new(|_| SceneFrame {
+                    state,
+                    title: "Music Manage · Lyrics Viewer Scene".into(),
                     subtitle,
                     body: pane.into(),
                     padded: false,

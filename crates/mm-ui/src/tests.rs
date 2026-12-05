@@ -1509,6 +1509,7 @@ async fn worklist_and_dock_menus_support_keyboard_navigation(cx: &mut TestAppCon
         assert_eq!(window.find("popup-menu").role(), Some(gpui_kit::Role::Menu));
         for (key, label) in [
             ("down", "coverViewer.name"),
+            ("down", "lyrics.name"),
             ("down", "peakMeter.name"),
             ("down", "spectrum.name"),
             ("down", "oscilloscope.name"),
@@ -1520,9 +1521,11 @@ async fn worklist_and_dock_menus_support_keyboard_navigation(cx: &mut TestAppCon
             ("up", "oscilloscope.name"),
             ("up", "spectrum.name"),
             ("up", "peakMeter.name"),
+            ("up", "lyrics.name"),
             ("up", "coverViewer.name"),
             ("up", "transcode.name"),
             ("down", "coverViewer.name"),
+            ("down", "lyrics.name"),
             ("down", "peakMeter.name"),
         ] {
             window.press(key, cx);

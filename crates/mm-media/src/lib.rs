@@ -6,6 +6,7 @@ pub mod batch_rules;
 pub mod binaries;
 pub mod cue;
 mod js_regex;
+pub mod lyrics;
 pub mod metadata_edit;
 pub mod probe;
 mod scan_writer;
@@ -30,6 +31,15 @@ pub use cue::{
     cue_sheet_to_new_tracks, decode_cue_buffer, is_cue_path, parse_cue_sheet,
     parse_cue_timestamp_ms, resolve_safe_backing_path, rewrite_cue_text, rewrite_cue_track,
     validate_cue_file_path,
+};
+pub use lyrics::{
+    LoadedLyrics, LrcDisplayGroup, LrcDocument, LrcLine, LyricsError, LyricsErrorCode, LyricsKind,
+    LyricsPluginSettings, LyricsReadSource, LyricsSaveBlockReason, LyricsSaveTarget,
+    LyricsSourceKind, LyricsWritePlan, MAX_LYRICS_FILE_BYTES, SaveLyricsResult, SidecarWriteOp,
+    TrackLyricsSnapshot, active_line_index, bake_offset_ms, build_display_groups,
+    decode_lyrics_bytes, format_lrc, format_plain_text, has_valid_timestamps, load_track_lyrics,
+    parse_lyrics, plan_lyrics_write, save_track_lyrics, sidecar_lrc_path, sort_lines_by_time,
+    strip_timestamps,
 };
 pub use metadata_edit::{
     ApplyEditsRequest, EditError, EditErrorCode, GLOBAL_WRITE_GATE, WriteGate, apply_track_edits,

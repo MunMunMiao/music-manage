@@ -982,8 +982,29 @@ mod tests {
                         command: "open"
                     }
                 ));
+                assert!(matches!(
+                    entries[ai + 6].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "lyrics",
+                        command: "open"
+                    }
+                ));
+                assert!(matches!(
+                    entries[ai + 7].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "lyrics",
+                        command: "view"
+                    }
+                ));
+                assert!(matches!(
+                    entries[ai + 8].kind,
+                    EntryKind::PluginCommand {
+                        plugin: "lyrics",
+                        command: "edit"
+                    }
+                ));
                 assert_eq!(
-                    entries[ai + 6].label,
+                    entries[ai + 9].label,
                     mm_i18n::t(locale, "shell.titlebar.toggleLeftDock")
                 );
             });

@@ -1997,7 +1997,11 @@ mod rendering {
         spectrogram_renders_heatmap_diff_and_wipe_pixels();
         println!("passed spectrogram_renders_heatmap_diff_and_wipe_pixels");
 
-        println!("rendering: 21 passed (real offscreen GPU renderer)");
+        println!("running lyrics_viewer_and_editor_paint_readable_active_line_and_badges");
+        lyrics_viewer_and_editor_paint_readable_active_line_and_badges();
+        println!("passed lyrics_viewer_and_editor_paint_readable_active_line_and_badges");
+
+        println!("rendering: 22 passed (real offscreen GPU renderer)");
     }
 
     fn native_image_viewer_backdrop_matches_ts_without_white_root_bleed() {
@@ -2767,5 +2771,248 @@ mod rendering {
              dark={dark_tone}, light={light_tone}"
         );
         light.maybe_dump_diff(&dark, "spectrogram-mono-theme-inversion");
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Lyrics viewer + editor
+    // -----------------------------------------------------------------------------------------
+
+    fn find_element(harness: &mut ShellHarness, id: &str) -> Option<Bounds<Pixels>> {
+        harness
+            .cx
+            .update_window(harness.handle, |_, window, _| {
+                window
+                    .try_find(id.to_owned())
+                    .map(|element| element.bounds())
+            })
+            .expect("workbench")
+    }
+
+    fn click_element(harness: &mut ShellHarness, id: &str) {
+        harness
+            .cx
+            .update_window(harness.handle, |_, window, cx| {
+                window.render_frame(cx);
+                window.click(id.to_owned(), cx);
+                window.render_frame(cx);
+            })
+            .expect("workbench");
+    }
+
+    fn settle_lyrics(harness: &mut ShellHarness, frames: usize) {
+        for _ in 0..frames {
+            harness
+                .cx
+                .advance_clock(std::time::Duration::from_millis(16));
+            harness.cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(6));
+            harness
+                .cx
+                .update_window(harness.handle, |_, window, cx| {
+                    window.refresh();
+                    window.draw(cx).clear(cx);
+                })
+                .expect("workbench");
+        }
+    }
+
+    /// Device-pixel background inside the left padding of an element.
+    fn element_background(capture: &Capture, bounds: Bounds<Pixels>) -> [i32; 3] {
+        let x = capture.device(bounds.left()) + 4;
+        let y = capture.device(bounds.top() + bounds.size.height / 2.0);
+        capture.rgb(x, y)
+    }
+
+    /// Device-pixel luma spread inside an element (text contrast against its fill).
+    fn element_luma_spread(capture: &Capture, bounds: Bounds<Pixels>) -> f32 {
+        let left = capture.device(bounds.left());
+        let right = capture.device(bounds.right());
+        let top = capture.device(bounds.top());
+        let bottom = capture.device(bounds.bottom());
+        let mut min = f32::MAX;
+        let mut max = f32::MIN;
+        for y in top..bottom {
+            for x in left..right {
+                let luma = capture.luma(x, y);
+                min = min.min(luma);
+                max = max.max(luma);
+            }
+        }
+        max - min
+    }
+
+    /// 16-bit stereo WAV with `seconds` of silence, so seeking deep into it never clamps.
+    fn write_probe_wav(path: &Path, sample_rate: u32, seconds: u32) {
+        let frames = sample_rate * seconds;
+        let data_len = frames * 4;
+        let mut bytes = Vec::with_capacity(44 + data_len as usize);
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&(36 + data_len).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16_u32.to_le_bytes());
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&2_u16.to_le_bytes());
+        bytes.extend_from_slice(&sample_rate.to_le_bytes());
+        bytes.extend_from_slice(&(sample_rate * 4).to_le_bytes());
+        bytes.extend_from_slice(&4_u16.to_le_bytes());
+        bytes.extend_from_slice(&16_u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&data_len.to_le_bytes());
+        bytes.resize(44 + data_len as usize, 0);
+        std::fs::write(path, bytes).expect("write probe wav");
+    }
+
+    fn lyrics_viewer_and_editor_paint_readable_active_line_and_badges() {
+        let mut harness = boot_shell((1100.0, 780.0), ThemePreference::Dark);
+        let track_id = harness.track_ids[0];
+
+        // Give the first fixture a real 90 s WAV plus a bilingual sidecar; the headless audio
+        // drain can then seek to 84 s and drive the active-line highlight.
+        let wav = harness._dir.path().join("lyrics-probe.wav");
+        write_probe_wav(&wav, 8_000, 90);
+        std::fs::write(
+            wav.with_extension("lrc"),
+            "[00:10.00]First line\n[00:10.00]第一行\n\
+             [00:84.00]Active line\n[00:84.00]当前句\n\
+             [00:150.00]Later line\n[00:150.00]后面的句子\n",
+        )
+        .expect("write lyrics sidecar");
+        harness.cx.update(|cx| {
+            let app = harness.state.read(cx).app().clone();
+            let mut track = fixture_track(1, "Blue in Green", "Miles Davis", "Kind of Blue");
+            track.path = wav.to_string_lossy().into_owned();
+            track.container = "wav".into();
+            track.codec = "pcm_s16le".into();
+            track.sample_rate = Some(8_000);
+            track.channels = Some(2);
+            track.duration_ms = 90_000;
+            app.repo().upsert_tracks(&[track]).expect("rewrite fixture");
+        });
+
+        harness.cx.update(|cx| {
+            harness
+                .state
+                .update(cx, |state, cx| state.play_track(track_id, cx));
+        });
+        let mut playing = false;
+        for _ in 0..200 {
+            settle_lyrics(&mut harness, 1);
+            if harness.cx.update(|cx| {
+                harness.state.read(cx).player_snapshot().status == PlayerStatus::Playing
+            }) {
+                playing = true;
+                break;
+            }
+        }
+        assert!(playing, "the headless audio drain never started playing");
+        harness.cx.update(|cx| {
+            harness
+                .state
+                .update(cx, |state, cx| state.seek_and_play(84.0, cx));
+        });
+        settle_lyrics(&mut harness, 12);
+
+        harness.cx.update(|cx| {
+            harness.state.update(cx, |state, cx| {
+                state.set_dock_open(DockZoneId::Right, true, cx);
+                state.set_dock_width(DockZoneId::Right, 460.0, cx);
+                state.open_plugin_tab(
+                    "lyrics",
+                    DockZoneId::Right,
+                    Some("Lyrics".into()),
+                    json!({"follow": true}),
+                    cx,
+                )
+            })
+        });
+        let active_row = "lyrics-line-1";
+        let mut ready = false;
+        for _ in 0..240 {
+            settle_lyrics(&mut harness, 1);
+            if find_element(&mut harness, active_row).is_some()
+                && harness
+                    .cx
+                    .update_window(harness.handle, |_, window, _| {
+                        gpui_kit::base::test_support::texts(window)
+                            .iter()
+                            .any(|text| text.text() == "Active line")
+                    })
+                    .expect("workbench")
+            {
+                ready = true;
+                break;
+            }
+        }
+        assert!(ready, "the bilingual lyrics viewer never painted");
+        // Let the 66 ms playhead timer paint the active line before sampling.
+        settle_lyrics(&mut harness, 16);
+
+        let dark = Capture::take(&mut harness.cx, harness.handle, "lyrics-viewer-dark");
+        let line0 = find_element(&mut harness, "lyrics-line-0").expect("first line");
+        let line1 = find_element(&mut harness, active_row).expect("active line");
+        let inactive_bg = element_background(&dark, line0);
+        let active_bg = element_background(&dark, line1);
+        assert!(
+            max_channel_diff(active_bg, inactive_bg) > 6,
+            "the active lyric line must paint a distinct highlight background; \
+             active={active_bg:?}, inactive={inactive_bg:?}"
+        );
+        assert!(
+            element_luma_spread(&dark, line1) > 80.0,
+            "lyric text must stay readable on the active highlight"
+        );
+        // Both the primary and its translation are painted under the same timestamp.
+        let painted: String = harness
+            .cx
+            .update_window(harness.handle, |_, window, _| {
+                gpui_kit::base::test_support::texts(window)
+                    .iter()
+                    .map(|text| text.text().to_owned())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .expect("workbench");
+        for text in ["Active line", "当前句"] {
+            assert!(painted.contains(text), "missing bilingual line {text:?}");
+        }
+
+        // The editor save bar paints a readable target badge.
+        click_element(&mut harness, "lyrics-edit-toggle");
+        let mut badge = None;
+        for _ in 0..120 {
+            settle_lyrics(&mut harness, 1);
+            if let Some(bounds) = find_element(&mut harness, "lyrics-target-badge") {
+                badge = Some(bounds);
+                break;
+            }
+        }
+        let badge = badge.expect("the editor target badge never painted");
+        let editor_dark = Capture::take(&mut harness.cx, harness.handle, "lyrics-editor-dark");
+        let badge_bg_dark = element_background(&editor_dark, badge);
+        assert!(
+            element_luma_spread(&editor_dark, badge) > 40.0,
+            "the target badge must paint readable label pixels"
+        );
+
+        // Light and dark themes paint distinct badge fills.
+        harness.cx.update(|cx| {
+            harness
+                .state
+                .update(cx, |state, cx| state.set_theme(ThemePreference::Light, cx));
+        });
+        settle_lyrics(&mut harness, 24);
+        let badge = find_element(&mut harness, "lyrics-target-badge").expect("light badge");
+        let editor_light = Capture::take(&mut harness.cx, harness.handle, "lyrics-editor-light");
+        let badge_bg_light = element_background(&editor_light, badge);
+        assert!(
+            max_channel_diff(badge_bg_dark, badge_bg_light) > 20,
+            "the target badge must differ between dark and light themes; \
+             dark={badge_bg_dark:?}, light={badge_bg_light:?}"
+        );
+        assert!(
+            element_luma_spread(&editor_light, badge) > 40.0,
+            "the light target badge must paint readable label pixels"
+        );
+        editor_dark.maybe_dump_diff(&editor_light, "lyrics-badge-theme");
     }
 }

@@ -121,6 +121,10 @@ impl HostServices for WorkbenchHost {
         self.events.clone()
     }
 
+    fn notify_plugin_settings_changed(&self, plugin: &'static str, cx: &mut App) {
+        self.emit(HostEvent::PluginSettingsChanged { plugin }, cx);
+    }
+
     fn tab(&self, tab_id: &str, cx: &App) -> Option<TabRecord> {
         self.state
             .upgrade()?

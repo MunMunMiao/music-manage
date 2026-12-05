@@ -37,13 +37,18 @@ const MCP: SettingsTab = SettingsTab::Plugin {
     plugin: "chat",
     page: "mcp",
 };
-const TABS: [SettingsTab; 6] = [
+const LYRICS: SettingsTab = SettingsTab::Plugin {
+    plugin: "lyrics",
+    page: "general",
+};
+const TABS: [SettingsTab; 7] = [
     SettingsTab::General,
     SettingsTab::Playback,
     SettingsTab::About,
     PROVIDERS,
     SKILLS,
     MCP,
+    LYRICS,
 ];
 
 struct Boot {
@@ -271,6 +276,7 @@ fn section_key(tab: SettingsTab) -> &'static str {
         PROVIDERS => "providers.section",
         SKILLS => "skills.section",
         MCP => "mcp.section",
+        LYRICS => "lyrics.settings.pageTitle",
         SettingsTab::Plugin { .. } => unreachable!(),
     }
 }
@@ -394,7 +400,9 @@ fn settings_sidebar_groups_chat_pages_under_plugin_name(cx: &mut TestAppContext)
                 "AI Chat",
                 "Providers",
                 "Skills",
-                "MCP"
+                "MCP",
+                "Lyrics",
+                "Lyrics"
             ]
         );
     })
@@ -848,6 +856,7 @@ fn modal_chrome_search_escape_and_all_six_tabs(cx: &mut TestAppContext) {
             "settings-tab-chat-providers",
             "settings-tab-chat-skills",
             "settings-tab-chat-mcp",
+            "settings-tab-lyrics-general",
         ] {
             assert!(window.try_find(id).is_some(), "{id}");
         }
@@ -855,10 +864,10 @@ fn modal_chrome_search_escape_and_all_six_tabs(cx: &mut TestAppContext) {
     .unwrap();
     for (key, active) in [
         ("down", SettingsTab::Playback),
-        ("end", MCP),
-        ("up", SKILLS),
-        ("home", SettingsTab::General),
+        ("end", LYRICS),
         ("up", MCP),
+        ("home", SettingsTab::General),
+        ("up", LYRICS),
         ("down", SettingsTab::General),
     ] {
         press(cx, &boot, key);
@@ -870,6 +879,7 @@ fn modal_chrome_search_escape_and_all_six_tabs(cx: &mut TestAppContext) {
         ("settings-tab-chat-providers", "providers.section"),
         ("settings-tab-chat-skills", "skills.section"),
         ("settings-tab-chat-mcp", "mcp.section"),
+        ("settings-tab-lyrics-general", "lyrics.settings.pageTitle"),
         ("settings-tab-general", "settings.section.general"),
     ] {
         click(cx, &boot, id);

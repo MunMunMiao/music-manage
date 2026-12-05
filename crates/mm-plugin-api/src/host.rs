@@ -51,6 +51,11 @@ pub enum HostEvent {
     TabClosed {
         tab_id: SharedString,
     },
+    /// A plugin's persisted settings changed (e.g. from the Settings dialog or a tab's
+    /// quick-config popover). Open views of that plugin reload them on receipt.
+    PluginSettingsChanged {
+        plugin: &'static str,
+    },
 }
 
 #[derive(Debug)]
@@ -98,6 +103,8 @@ pub trait HostServices {
         cx: &mut App,
     );
     fn events(&self, cx: &App) -> Entity<HostEventBus>;
+    /// Tell open views of `plugin` that its persisted settings changed.
+    fn notify_plugin_settings_changed(&self, plugin: &'static str, cx: &mut App);
     fn tab(&self, tab_id: &str, cx: &App) -> Option<TabRecord>;
     fn set_tab_state(&self, tab_id: &str, state: Value, cx: &mut App);
     /// Update the live tab state before a later, debounced publish.

@@ -4,6 +4,8 @@
 #error "The TagLib wrapper requires C++ exception unwinding (/EHsc)"
 #endif
 
+#include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -25,7 +27,9 @@
 
 #include <taglib/aifffile.h>
 #include <taglib/apefile.h>
+#include <taglib/asfattribute.h>
 #include <taglib/asffile.h>
+#include <taglib/asftag.h>
 #include <taglib/audioproperties.h>
 #include <taglib/dsdifffile.h>
 #include <taglib/dsffile.h>
@@ -45,6 +49,7 @@
 #include <taglib/opusfile.h>
 #include <taglib/shortenfile.h>
 #include <taglib/shortenproperties.h>
+#include <taglib/synchronizedlyricsframe.h>
 #include <taglib/tag.h>
 #include <taglib/taglib.h>
 #include <taglib/tbytevector.h>
@@ -56,6 +61,7 @@
 #include <taglib/tstringlist.h>
 #include <taglib/trueaudiofile.h>
 #include <taglib/tvariant.h>
+#include <taglib/unsynchronizedlyricsframe.h>
 #include <taglib/vorbisfile.h>
 #include <taglib/wavfile.h>
 #include <taglib/wavpackfile.h>
@@ -615,6 +621,479 @@ struct StringsOwner {
   ~StringsOwner() { mm_taglib_strings_free(&value); }
 };
 
+// --- Lyrics bridging -------------------------------------------------------
+//
+// One canonical text key per lyric form:
+//   SYNCEDLYRICS   -> ID3v2 native SYLT (primary: Type::Lyrics, absolute
+//                     milliseconds) or ASF WM/Lyrics_Synchronised (WMF
+//                     BytesType). The text is LRC with full millisecond
+//                     precision so callers use one parser everywhere.
+//   UNSYNCEDLYRICS -> MP4 freeform ----:com.apple.iTunes:UNSYNCEDLYRICS.
+// FLAC/OGG/... keep their own Xiph fields and are not intercepted.
+constexpr const char* kSyncedLyricsKey = "SYNCEDLYRICS";
+constexpr const char* kUnsyncedLyricsKey = "UNSYNCEDLYRICS";
+constexpr const char* kMp4UnsyncedLyricsKey =
+    "----:com.apple.iTunes:UNSYNCEDLYRICS";
+constexpr const char* kAsfSyncedLyricsKey = "WM/Lyrics_Synchronised";
+
+struct SynchedEntry {
+  unsigned int time_ms;
+  String text;
+};
+
+bool is_id3v2_container(const File* raw) noexcept {
+  return dynamic_cast<const MPEG::File*>(raw) ||
+         dynamic_cast<const RIFF::WAV::File*>(raw) ||
+         dynamic_cast<const RIFF::AIFF::File*>(raw) ||
+         dynamic_cast<const DSF::File*>(raw) ||
+         dynamic_cast<const TrueAudio::File*>(raw);
+}
+
+// Native ID3v2 containers only. FLAC::File also exposes ID3v2Tag() for stray
+// tags written by other tools, but this workspace must never create or write
+// one there, so FLAC always returns nullptr.
+ID3v2::Tag* find_id3v2_tag(File* raw, bool create) {
+  if (auto* mpeg = dynamic_cast<MPEG::File*>(raw)) {
+    return mpeg->ID3v2Tag(create);
+  }
+  if (auto* wav = dynamic_cast<RIFF::WAV::File*>(raw)) {
+    return wav->ID3v2Tag();
+  }
+  if (auto* aiff = dynamic_cast<RIFF::AIFF::File*>(raw)) {
+    return aiff->tag();
+  }
+  if (auto* dsf = dynamic_cast<DSF::File*>(raw)) {
+    return dsf->tag();
+  }
+  if (auto* tta = dynamic_cast<TrueAudio::File*>(raw)) {
+    return tta->ID3v2Tag(create);
+  }
+  return nullptr;
+}
+
+bool is_primary_sylt(const ID3v2::SynchronizedLyricsFrame* frame) noexcept {
+  return frame &&
+         frame->type() == ID3v2::SynchronizedLyricsFrame::Lyrics &&
+         frame->timestampFormat() ==
+             ID3v2::SynchronizedLyricsFrame::AbsoluteMilliseconds;
+}
+
+std::vector<ID3v2::Frame*> primary_sylt_frames(ID3v2::Tag* tag) {
+  std::vector<ID3v2::Frame*> frames;
+  if (!tag) {
+    return frames;
+  }
+  for (ID3v2::Frame* frame : tag->frameList("SYLT")) {
+    if (is_primary_sylt(dynamic_cast<ID3v2::SynchronizedLyricsFrame*>(frame))) {
+      frames.push_back(frame);
+    }
+  }
+  return frames;
+}
+
+std::vector<SynchedEntry> entries_from_sylt(
+    const ID3v2::SynchronizedLyricsFrame& frame) {
+  std::vector<SynchedEntry> entries;
+  for (const auto& item : frame.synchedText()) {
+    entries.push_back({item.time, item.text});
+  }
+  return entries;
+}
+
+void append_synched_timestamp(unsigned int time_ms, std::string& out) {
+  char buffer[32];
+  std::snprintf(buffer, sizeof(buffer), "[%02u:%02u.%03u]", time_ms / 60000u,
+                (time_ms / 1000u) % 60u, time_ms % 1000u);
+  out.append(buffer);
+}
+
+// SYLT stores one text per timestamp; LRC lines cannot contain a newline, so
+// CR/LF (and runs of them) collapse into a single space.
+std::string single_line_entry_text(const String& text) {
+  const std::string raw = text.to8Bit(true);
+  std::string out;
+  out.reserve(raw.size());
+  bool pending_space = false;
+  for (const char ch : raw) {
+    if (ch == '\r' || ch == '\n') {
+      pending_space = !out.empty();
+      continue;
+    }
+    if (pending_space) {
+      out.push_back(' ');
+      pending_space = false;
+    }
+    out.push_back(ch);
+  }
+  return out;
+}
+
+std::string format_synched_entries_to_lrc(
+    const std::vector<SynchedEntry>& entries) {
+  std::string out;
+  for (size_t i = 0; i < entries.size(); ++i) {
+    if (i > 0) {
+      out.push_back('\n');
+    }
+    append_synched_timestamp(entries[i].time_ms, out);
+    out.append(single_line_entry_text(entries[i].text));
+  }
+  return out;
+}
+
+void trim_ascii_space(std::string& value) {
+  size_t begin = 0;
+  while (begin < value.size() &&
+         (value[begin] == ' ' || value[begin] == '\t')) {
+    ++begin;
+  }
+  size_t end = value.size();
+  while (end > begin &&
+         (value[end - 1] == ' ' || value[end - 1] == '\t')) {
+    --end;
+  }
+  value = value.substr(begin, end - begin);
+}
+
+// Accepts [mm:ss], [mm:ss.xx] and [mm:ss.xxx]. The minute field is clamped
+// before it can overflow uint32_t milliseconds.
+bool parse_lrc_timestamp(const std::string& tag, unsigned int& time_ms) {
+  const size_t colon = tag.find(':');
+  if (colon == std::string::npos || colon == 0) {
+    return false;  // [ti:...], [ar:...], [offset:...] metadata
+  }
+  unsigned long long minutes = 0;
+  for (size_t i = 0; i < colon; ++i) {
+    const char ch = tag[i];
+    if (ch < '0' || ch > '9') {
+      return false;
+    }
+    minutes = minutes * 10ull + static_cast<unsigned long long>(ch - '0');
+    if (minutes > 0xFFFFFFFFull / 60000ull) {
+      minutes = 0xFFFFFFFFull / 60000ull;
+    }
+  }
+  size_t pos = colon + 1;
+  if (pos + 2 > tag.size() || tag[pos] < '0' || tag[pos] > '9' ||
+      tag[pos + 1] < '0' || tag[pos + 1] > '9') {
+    return false;
+  }
+  const unsigned int seconds = static_cast<unsigned int>(
+      (tag[pos] - '0') * 10 + (tag[pos + 1] - '0'));
+  pos += 2;
+  unsigned int millis = 0;
+  if (pos < tag.size() && tag[pos] == '.') {
+    ++pos;
+    unsigned int scale = 100;
+    while (pos < tag.size() && tag[pos] >= '0' && tag[pos] <= '9') {
+      millis += static_cast<unsigned int>(tag[pos] - '0') * scale;
+      scale = scale > 1 ? scale / 10 : 0;
+      ++pos;
+    }
+  }
+  if (pos != tag.size()) {
+    return false;
+  }
+  const unsigned long long total =
+      minutes * 60000ull + seconds * 1000ull + millis;
+  time_ms = total > 0xFFFFFFFFull ? 0xFFFFFFFFu
+                                  : static_cast<unsigned int>(total);
+  return true;
+}
+
+// Expands multiple timestamps per line ([00:12.00][01:12.00]text), skips blank
+// lines and metadata-only headers, and stable-sorts by time so equal stamps
+// keep their source order (bilingual main/translation pairs).
+void parse_lrc_to_synched_entries(const String& lrc,
+                                  std::vector<SynchedEntry>& entries) {
+  entries.clear();
+  const std::string raw = lrc.to8Bit(true);
+  size_t start = 0;
+  while (start <= raw.size()) {
+    size_t end = raw.find('\n', start);
+    if (end == std::string::npos) {
+      end = raw.size();
+    }
+    std::string line = raw.substr(start, end - start);
+    if (!line.empty() && line.back() == '\r') {
+      line.pop_back();
+    }
+    size_t pos = 0;
+    while (pos < line.size() && (line[pos] == ' ' || line[pos] == '\t')) {
+      ++pos;
+    }
+    std::vector<unsigned int> stamps;
+    while (pos < line.size() && line[pos] == '[') {
+      const size_t close = line.find(']', pos + 1);
+      if (close == std::string::npos) {
+        break;
+      }
+      std::string tag = line.substr(pos + 1, close - pos - 1);
+      trim_ascii_space(tag);
+      unsigned int time_ms = 0;
+      if (parse_lrc_timestamp(tag, time_ms)) {
+        stamps.push_back(time_ms);
+      }
+      pos = close + 1;
+    }
+    std::string text = line.substr(pos);
+    trim_ascii_space(text);
+    if (!stamps.empty() && !text.empty()) {
+      for (const unsigned int time_ms : stamps) {
+        entries.push_back({time_ms, String(text, String::UTF8)});
+      }
+    }
+    if (end == raw.size()) {
+      break;
+    }
+    start = end + 1;
+  }
+  std::stable_sort(entries.begin(), entries.end(),
+                   [](const SynchedEntry& a, const SynchedEntry& b) {
+                     return a.time_ms < b.time_ms;
+                   });
+}
+
+bool read_utf16le_nul(const ByteVector& data, size_t& offset, String& out) {
+  const size_t start = offset;
+  size_t end = start;
+  while (end + 1 < data.size() && !(data[end] == 0 && data[end + 1] == 0)) {
+    end += 2;
+  }
+  if (end + 1 >= data.size()) {
+    return false;
+  }
+  out = String(
+      ByteVector(data.data() + start, static_cast<unsigned int>(end - start)),
+      String::UTF16LE);
+  offset = end + 2;
+  return true;
+}
+
+void append_utf16le_nul(ByteVector& data, const String& value) {
+  data.append(value.data(String::UTF16LE));
+  data.append('\0');
+  data.append('\0');
+}
+
+// WMF SDK BytesType layout for WM/Lyrics_Synchronised:
+//   bTimeStampFormat (2 = ms), bContentType (1 = lyrics),
+//   UTF-16LE NUL-terminated descriptor,
+//   repeated { UTF-16LE NUL-terminated text, little-endian uint32 ms }.
+// UnicodeType is accepted as an external-tool fallback carrying plain LRC.
+bool decode_asf_synced_lyrics(const ASF::Attribute& attr,
+                              std::vector<SynchedEntry>& entries,
+                              String* descriptor = nullptr) {
+  entries.clear();
+  if (descriptor) {
+    *descriptor = String();
+  }
+  if (attr.type() == ASF::Attribute::UnicodeType) {
+    parse_lrc_to_synched_entries(attr.toString(), entries);
+    return !entries.empty();
+  }
+  if (attr.type() != ASF::Attribute::BytesType) {
+    return false;
+  }
+  const ByteVector data = attr.toByteVector();
+  if (data.size() < 4 || static_cast<unsigned char>(data[0]) != 2) {
+    return false;
+  }
+  size_t offset = 2;
+  String desc;
+  if (!read_utf16le_nul(data, offset, desc)) {
+    return false;
+  }
+  if (descriptor) {
+    *descriptor = desc;
+  }
+  while (offset + 1 < data.size()) {
+    String text;
+    if (!read_utf16le_nul(data, offset, text) || offset + 4 > data.size()) {
+      break;
+    }
+    const unsigned int time_ms =
+        static_cast<unsigned int>(static_cast<unsigned char>(data[offset])) |
+        (static_cast<unsigned int>(
+             static_cast<unsigned char>(data[offset + 1]))
+         << 8) |
+        (static_cast<unsigned int>(
+             static_cast<unsigned char>(data[offset + 2]))
+         << 16) |
+        (static_cast<unsigned int>(
+             static_cast<unsigned char>(data[offset + 3]))
+         << 24);
+    offset += 4;
+    entries.push_back({time_ms, text});
+  }
+  return true;
+}
+
+ByteVector encode_asf_synced_lyrics(const std::vector<SynchedEntry>& entries,
+                                    const String& descriptor) {
+  ByteVector data;
+  data.append(static_cast<char>(2));  // WMT_TIMESTAMP_FORMAT_MILLISECONDS
+  data.append(static_cast<char>(1));  // WMT_CONTENT_TYPE_LYRICS
+  append_utf16le_nul(data, descriptor);
+  for (const SynchedEntry& entry : entries) {
+    append_utf16le_nul(data, entry.text);
+    data.append(static_cast<char>(entry.time_ms & 0xFFu));
+    data.append(static_cast<char>((entry.time_ms >> 8) & 0xFFu));
+    data.append(static_cast<char>((entry.time_ms >> 16) & 0xFFu));
+    data.append(static_cast<char>((entry.time_ms >> 24) & 0xFFu));
+  }
+  return data;
+}
+
+// Native SYLT wins over any stray TXXX:SYNCEDLYRICS that PropertyMap exposes.
+void inject_lyrics_properties(const File* raw, PropertyMap& properties) {
+  if (ID3v2::Tag* tag = find_id3v2_tag(const_cast<File*>(raw), false)) {
+    for (ID3v2::Frame* frame : primary_sylt_frames(tag)) {
+      const auto entries = entries_from_sylt(
+          *static_cast<ID3v2::SynchronizedLyricsFrame*>(frame));
+      if (!entries.empty()) {
+        properties.replace(kSyncedLyricsKey,
+                           StringList(String(format_synched_entries_to_lrc(
+                                                entries),
+                                            String::UTF8)));
+      }
+      break;
+    }
+    return;
+  }
+  if (const auto* mp4 = dynamic_cast<const MP4::File*>(raw);
+      mp4 && mp4->tag() && mp4->tag()->contains(kMp4UnsyncedLyricsKey)) {
+    const StringList values =
+        mp4->tag()->itemMap().value(kMp4UnsyncedLyricsKey).toStringList();
+    if (!values.isEmpty()) {
+      properties.replace(kUnsyncedLyricsKey, values);
+    }
+    return;
+  }
+  if (const auto* asf = dynamic_cast<const ASF::File*>(raw);
+      asf && asf->tag()) {
+    for (const ASF::Attribute& attr :
+         asf->tag()->attribute(kAsfSyncedLyricsKey)) {
+      std::vector<SynchedEntry> entries;
+      if (decode_asf_synced_lyrics(attr, entries) && !entries.empty()) {
+        properties.replace(kSyncedLyricsKey,
+                           StringList(String(format_synched_entries_to_lrc(
+                                                entries),
+                                            String::UTF8)));
+        break;
+      }
+    }
+  }
+}
+
+// Untouched SYLT frames keep their language, description, encoding and exact
+// bytes; only a genuinely changed primary frame is replaced.
+void apply_id3v2_synced_lyrics(File* raw, bool present, const String& value,
+                               std::vector<String>& unsaved) {
+  ID3v2::Tag* tag = find_id3v2_tag(raw, false);
+  const std::vector<ID3v2::Frame*> primary = primary_sylt_frames(tag);
+  std::string existing_lrc;
+  ByteVector language;
+  String description;
+  if (!primary.empty()) {
+    auto* first = static_cast<ID3v2::SynchronizedLyricsFrame*>(primary.front());
+    existing_lrc = format_synched_entries_to_lrc(entries_from_sylt(*first));
+    language = first->language();
+    description = first->description();
+  }
+  const std::string incoming_lrc =
+      (present && !value.isEmpty()) ? value.to8Bit(true) : std::string();
+  if (incoming_lrc == existing_lrc) {
+    return;  // both absent, or an unrelated edit passing the value back
+  }
+  if (incoming_lrc.empty()) {
+    if (tag) {
+      for (ID3v2::Frame* frame : primary) {
+        tag->removeFrame(frame);
+      }
+    }
+    return;
+  }
+  std::vector<SynchedEntry> entries;
+  parse_lrc_to_synched_entries(String(incoming_lrc, String::UTF8), entries);
+  if (entries.empty()) {
+    unsaved.push_back(kSyncedLyricsKey);  // untimed text: never destroy SYLT
+    return;
+  }
+  ID3v2::Tag* target = tag ? tag : find_id3v2_tag(raw, true);
+  if (!target) {
+    unsaved.push_back(kSyncedLyricsKey);
+    return;
+  }
+  for (ID3v2::Frame* frame : primary) {
+    target->removeFrame(frame);
+  }
+  if (language.size() != 3) {
+    language = ByteVector("eng", 3);
+  }
+  auto* frame = new ID3v2::SynchronizedLyricsFrame(String::UTF8);
+  frame->setTimestampFormat(
+      ID3v2::SynchronizedLyricsFrame::AbsoluteMilliseconds);
+  frame->setType(ID3v2::SynchronizedLyricsFrame::Lyrics);
+  frame->setLanguage(language);
+  frame->setDescription(description);
+  ID3v2::SynchronizedLyricsFrame::SynchedTextList list;
+  for (const SynchedEntry& entry : entries) {
+    list.append({entry.time_ms, entry.text});
+  }
+  frame->setSynchedText(list);
+  target->addFrame(frame);
+}
+
+void apply_mp4_unsynced_lyrics(MP4::Tag* tag, bool present,
+                               const String& value) {
+  if (!tag) {
+    return;
+  }
+  if (present && !value.isEmpty()) {
+    StringList values;
+    values.append(value);
+    tag->setItem(kMp4UnsyncedLyricsKey, MP4::Item(values));
+  } else {
+    tag->removeItem(kMp4UnsyncedLyricsKey);
+  }
+}
+
+void apply_asf_synced_lyrics(ASF::Tag* tag, bool present, const String& value,
+                             std::vector<String>& unsaved) {
+  if (!tag) {
+    return;
+  }
+  std::string existing_lrc;
+  String descriptor;
+  for (const ASF::Attribute& attr : tag->attribute(kAsfSyncedLyricsKey)) {
+    std::vector<SynchedEntry> entries;
+    if (!decode_asf_synced_lyrics(attr, entries, &descriptor)) {
+      continue;
+    }
+    existing_lrc = format_synched_entries_to_lrc(entries);
+    break;
+  }
+  const std::string incoming_lrc =
+      (present && !value.isEmpty()) ? value.to8Bit(true) : std::string();
+  if (incoming_lrc == existing_lrc) {
+    return;
+  }
+  if (incoming_lrc.empty()) {
+    tag->removeItem(kAsfSyncedLyricsKey);
+    return;
+  }
+  std::vector<SynchedEntry> entries;
+  parse_lrc_to_synched_entries(String(incoming_lrc, String::UTF8), entries);
+  if (entries.empty()) {
+    unsaved.push_back(kSyncedLyricsKey);
+    return;
+  }
+  tag->setAttribute(kAsfSyncedLyricsKey,
+                    ASF::Attribute(
+                        encode_asf_synced_lyrics(entries, descriptor)));
+}
+
 mm_taglib_metadata* read_from_handle(const mm_taglib_file& file,
                                      int picture_mode,
                                      mm_taglib_picture_visitor visitor,
@@ -644,7 +1123,9 @@ mm_taglib_metadata* read_from_handle(const mm_taglib_file& file,
   format_names(raw, audio, codec, container);
   metadata.value->codec = duplicate(codec);
   metadata.value->container = duplicate(container);
-  fill_properties(metadata.value, file.ref.properties());
+  PropertyMap properties = file.ref.properties();
+  inject_lyrics_properties(raw, properties);
+  fill_properties(metadata.value, properties);
   if (picture_mode == MM_TAGLIB_PICTURES_FULL) {
     fill_pictures(metadata.value, file.ref.complexProperties("PICTURE"));
   } else if (picture_mode == MM_TAGLIB_PICTURES_INSPECT) {
@@ -876,6 +1357,22 @@ int mm_taglib_set_properties(mm_taglib_file* file,
       set_error(MM_TAGLIB_INVALID_INPUT, "invalid argument", nullptr, message);
       return MM_TAGLIB_INVALID_INPUT;
     }
+    File* raw = file->ref.file();
+    if (!raw) {
+      set_error(MM_TAGLIB_INTERNAL, "file handle is not open", nullptr, message);
+      return MM_TAGLIB_INTERNAL;
+    }
+    const bool id3v2_target = is_id3v2_container(raw);
+    const bool mp4_target = dynamic_cast<MP4::File*>(raw) != nullptr;
+    const bool asf_target = dynamic_cast<ASF::File*>(raw) != nullptr;
+
+    // Lyrics are intercepted instead of entering PropertyMap so TagLib never
+    // writes a stray TXXX:SYNCEDLYRICS or a duplicate freeform item.
+    bool synced_present = false;
+    String synced_value;
+    bool unsynced_present = false;
+    String unsynced_value;
+
     PropertyMap map;
     // TagLib's PropertyMap cannot hold an empty value list, and replacing the
     // whole map removes a key that is absent from it. Those keys are reported
@@ -897,6 +1394,21 @@ int mm_taglib_set_properties(mm_taglib_file* file,
         values.append(utf8_to_taglib_string(source.values[j]));
       }
       const String key = utf8_to_taglib_string(source.key);
+      const String upper = key.upper();
+      if ((id3v2_target || asf_target) && upper == kSyncedLyricsKey) {
+        synced_present = true;
+        if (!values.isEmpty()) {
+          synced_value = values[0];
+        }
+        continue;
+      }
+      if (mp4_target && upper == kUnsyncedLyricsKey) {
+        unsynced_present = true;
+        if (!values.isEmpty()) {
+          unsynced_value = values[0];
+        }
+        continue;
+      }
       if (values.isEmpty()) {
         empty_keys.push_back(key);
         continue;
@@ -905,7 +1417,24 @@ int mm_taglib_set_properties(mm_taglib_file* file,
     }
 
     const PropertyMap ignored = file->ref.setProperties(map);
-    const size_t count = ignored.size() + empty_keys.size();
+
+    // Apply the intercepted frames only after setProperties, so its
+    // absent-key removal pass cannot clobber them.
+    std::vector<String> unsaved_extra;
+    if (id3v2_target) {
+      apply_id3v2_synced_lyrics(raw, synced_present, synced_value,
+                                unsaved_extra);
+    } else if (asf_target) {
+      apply_asf_synced_lyrics(static_cast<ASF::File*>(raw)->tag(),
+                              synced_present, synced_value, unsaved_extra);
+    }
+    if (mp4_target) {
+      apply_mp4_unsynced_lyrics(static_cast<MP4::File*>(raw)->tag(),
+                                unsynced_present, unsynced_value);
+    }
+
+    const size_t count =
+        ignored.size() + empty_keys.size() + unsaved_extra.size();
     if (count > 0) {
       StringsOwner out;
       out.value.items = static_cast<char**>(std::calloc(count, sizeof(char*)));
@@ -918,6 +1447,9 @@ int mm_taglib_set_properties(mm_taglib_file* file,
         out.value.items[index++] = duplicate(key);
       }
       for (const String& key : empty_keys) {
+        out.value.items[index++] = duplicate(key);
+      }
+      for (const String& key : unsaved_extra) {
         out.value.items[index++] = duplicate(key);
       }
       *unsaved = out.value;

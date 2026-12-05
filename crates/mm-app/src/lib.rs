@@ -8,6 +8,7 @@
 mod dispatch;
 mod error;
 mod logging;
+mod lyrics_ops;
 mod media_ops;
 mod service;
 mod shell;
@@ -23,6 +24,10 @@ mod tests;
 pub use error::{AppError, map_domain_error_to_rpc, redact_rpc_payload};
 pub use logging::init_tracing;
 pub use media_ops::{AppMediaOps, MediaOperation, MediaPhase, MediaProgress};
+pub use mm_media::lyrics::{
+    LyricsKind, LyricsPluginSettings, LyricsReadSource, LyricsSaveTarget, SaveLyricsResult,
+    TrackLyricsSnapshot,
+};
 pub use service::{AppService, AppServiceConfig, EventBatchGuard, desktop_secret_cipher};
 pub use shell::{
     DesktopShellHooks, HeadlessDesktopShellHooks, HeadlessShellLog, PopoutOpenParams,

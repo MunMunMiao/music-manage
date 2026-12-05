@@ -7338,6 +7338,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "mm-plugin-lyrics"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "mm-audio",
+ "mm-core",
+ "mm-media",
+ "mm-plugin-api",
+ "mm-ui-kit",
+ "rfd",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mm-plugin-oscilloscope"
 version = "0.1.0"
 dependencies = [
@@ -7485,6 +7500,7 @@ dependencies = [
  "mm-plugin-api",
  "mm-plugin-chat",
  "mm-plugin-cover-viewer",
+ "mm-plugin-lyrics",
  "mm-plugin-oscilloscope",
  "mm-plugin-peak-meter",
  "mm-plugin-properties",

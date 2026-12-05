@@ -1760,6 +1760,12 @@ fn context_menu_actions(cx: &mut TestAppContext) {
     render(cx, window);
     cx.update_window(window, |_, window, cx| {
         window.right_click(format!("track-row-{id}"), cx);
+        window.scroll(
+            "track-context-menu",
+            ScrollDelta::Pixels(point(px(0.), px(-10_000.))),
+            cx,
+        );
+        window.render_frame(cx);
         window.click("ctx-remove-from-worklist", cx);
     })
     .expect("remove");
@@ -1786,6 +1792,12 @@ fn context_menu_actions(cx: &mut TestAppContext) {
     render(cx, window);
     cx.update_window(window, |_, window, cx| {
         window.right_click(format!("track-row-{id}"), cx);
+        window.scroll(
+            "track-context-menu",
+            ScrollDelta::Pixels(point(px(0.), px(-10_000.))),
+            cx,
+        );
+        window.render_frame(cx);
         window.click("ctx-move-to-worklist", cx);
     })
     .expect("move submenu");

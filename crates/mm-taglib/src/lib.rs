@@ -1651,6 +1651,232 @@ mod tests {
         });
     }
 
+    fn write_props(path: &Path, properties: &BTreeMap<String, Vec<String>>) -> TaglibWriteResult {
+        write_audio_metadata(
+            path,
+            &TaglibWriteOptions {
+                properties: Some(properties.clone()),
+                ..Default::default()
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn mp3_sylt_and_uslt_round_trip_millisecond_precision_and_title_edit_preservation() {
+        let dir = tempfile::tempdir().unwrap();
+        let mp3 = dir.path().join("lyrics.mp3");
+        run_ffmpeg(&[
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=2",
+            "-codec:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            mp3.to_str().unwrap(),
+        ]);
+
+        // 1583 ms must survive as [00:01.583], never [00:01.58].
+        let synced = "[00:01.583]夜曲\n[00:01.583]Nocturne\n[00:12.345]Chorus";
+        let properties = BTreeMap::from([
+            ("TITLE".to_string(), vec!["Lyrics Test".to_string()]),
+            ("SYNCEDLYRICS".to_string(), vec![synced.to_string()]),
+            ("LYRICS".to_string(), vec!["plain unsynced".to_string()]),
+        ]);
+        let written = write_props(&mp3, &properties);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&mp3).unwrap();
+        assert_eq!(read_back.properties["SYNCEDLYRICS"], [synced]);
+        assert_eq!(read_back.properties["LYRICS"], ["plain unsynced"]);
+
+        // An unrelated TITLE edit that passes SYNCEDLYRICS back unchanged must
+        // leave every SYLT frame untouched.
+        let mut edit = read_back.properties.clone();
+        edit.insert("TITLE".into(), vec!["Renamed".into()]);
+        let written = write_props(&mp3, &edit);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&mp3).unwrap();
+        assert_eq!(read_back.properties["TITLE"], ["Renamed"]);
+        assert_eq!(read_back.properties["SYNCEDLYRICS"], [synced]);
+
+        // Untimed text is rejected into unsaved_fields and never destroys SYLT.
+        let mut untimed = read_back.properties.clone();
+        untimed.insert(
+            "SYNCEDLYRICS".into(),
+            vec!["hello without timestamps".into()],
+        );
+        let written = write_props(&mp3, &untimed);
+        assert_eq!(written.unsaved_fields, ["SYNCEDLYRICS"]);
+        assert_eq!(
+            read_audio_metadata(&mp3).unwrap().properties["SYNCEDLYRICS"],
+            [synced]
+        );
+
+        // Saving unsynced writes USLT and removes the primary SYLT frame.
+        let mut unsynced = read_audio_metadata(&mp3).unwrap().properties.clone();
+        unsynced.insert("SYNCEDLYRICS".into(), Vec::new());
+        unsynced.insert("LYRICS".into(), vec!["new plain lyrics".into()]);
+        let written = write_props(&mp3, &unsynced);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&mp3).unwrap();
+        assert!(!read_back.properties.contains_key("SYNCEDLYRICS"));
+        assert_eq!(read_back.properties["LYRICS"], ["new plain lyrics"]);
+
+        // Saving synced again writes SYLT and removes USLT. LYRICS is absent
+        // from the replacement map, which removes the key like an empty value
+        // would, without the unrelated empty-key unsaved report.
+        let mut synced_again = read_back.properties.clone();
+        synced_again.remove("LYRICS");
+        synced_again.insert("SYNCEDLYRICS".into(), vec![synced.to_string()]);
+        let written = write_props(&mp3, &synced_again);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&mp3).unwrap();
+        assert_eq!(read_back.properties["SYNCEDLYRICS"], [synced]);
+        assert!(!read_back.properties.contains_key("LYRICS"));
+    }
+
+    #[test]
+    fn flac_m4a_wma_synced_and_unsynced_lyrics_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let wav = dir.path().join("seed.wav");
+        run_ffmpeg(&[
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=2",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            wav.to_str().unwrap(),
+        ]);
+        let flac = dir.path().join("lyrics.flac");
+        let m4a = dir.path().join("lyrics.m4a");
+        run_ffmpeg(&["-y", "-i", wav.to_str().unwrap(), flac.to_str().unwrap()]);
+        run_ffmpeg(&[
+            "-y",
+            "-i",
+            wav.to_str().unwrap(),
+            "-c:a",
+            "aac",
+            m4a.to_str().unwrap(),
+        ]);
+
+        // FLAC keeps native Xiph fields for both lyric forms.
+        let flac_props = BTreeMap::from([
+            ("LYRICS".to_string(), vec!["[00:01.583]夜曲".to_string()]),
+            ("UNSYNCEDLYRICS".to_string(), vec!["plain 歌詞".to_string()]),
+        ]);
+        let written = write_props(&flac, &flac_props);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&flac).unwrap();
+        assert_eq!(read_back.properties["LYRICS"], ["[00:01.583]夜曲"]);
+        assert_eq!(read_back.properties["UNSYNCEDLYRICS"], ["plain 歌詞"]);
+
+        // M4A stores ©lyr plus the freeform UNSYNCEDLYRICS item.
+        let m4a_props = BTreeMap::from([
+            (
+                "LYRICS".to_string(),
+                vec!["[00:02.500]M4A line".to_string()],
+            ),
+            (
+                "UNSYNCEDLYRICS".to_string(),
+                vec!["freeform plain".to_string()],
+            ),
+        ]);
+        let written = write_props(&m4a, &m4a_props);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&m4a).unwrap();
+        assert_eq!(read_back.properties["LYRICS"], ["[00:02.500]M4A line"]);
+        assert_eq!(read_back.properties["UNSYNCEDLYRICS"], ["freeform plain"]);
+
+        // ASF: WM/Lyrics_Synchronised BytesType + WM/Lyrics.
+        let wma = dir.path().join("lyrics.wma");
+        fs::copy(taglib_fixture("real_example.wma"), &wma).unwrap();
+        let synced = "[00:01.583]夜曲\n[00:01.583]Nocturne\n[01:02.004]終章 Finale";
+        let wma_props = BTreeMap::from([
+            ("TITLE".to_string(), vec!["WMA Lyrics".to_string()]),
+            ("SYNCEDLYRICS".to_string(), vec![synced.to_string()]),
+            ("LYRICS".to_string(), vec!["plain wm lyrics".to_string()]),
+        ]);
+        let written = write_props(&wma, &wma_props);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&wma).unwrap();
+        assert_eq!(read_back.properties["SYNCEDLYRICS"], [synced]);
+        assert_eq!(read_back.properties["LYRICS"], ["plain wm lyrics"]);
+
+        // TITLE edit preservation: the binary attribute keeps millisecond precision.
+        let mut edit = read_back.properties.clone();
+        edit.insert("TITLE".into(), vec!["Renamed WMA".into()]);
+        let written = write_props(&wma, &edit);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        let read_back = read_audio_metadata(&wma).unwrap();
+        assert_eq!(read_back.properties["TITLE"], ["Renamed WMA"]);
+        assert_eq!(read_back.properties["SYNCEDLYRICS"], [synced]);
+
+        // Untimed text must not replace the existing binary attribute.
+        let mut untimed = read_back.properties.clone();
+        untimed.insert("SYNCEDLYRICS".into(), vec!["no timestamps".into()]);
+        let written = write_props(&wma, &untimed);
+        assert_eq!(written.unsaved_fields, ["SYNCEDLYRICS"]);
+        assert_eq!(
+            read_audio_metadata(&wma).unwrap().properties["SYNCEDLYRICS"],
+            [synced]
+        );
+
+        // Clean removal leaves nothing behind and reports nothing unsaved.
+        let mut cleared = read_audio_metadata(&wma).unwrap().properties.clone();
+        cleared.insert("SYNCEDLYRICS".into(), Vec::new());
+        let written = write_props(&wma, &cleared);
+        assert!(
+            written.unsaved_fields.is_empty(),
+            "{:?}",
+            written.unsaved_fields
+        );
+        assert!(
+            !read_audio_metadata(&wma)
+                .unwrap()
+                .properties
+                .contains_key("SYNCEDLYRICS")
+        );
+    }
+
     fn png_1x1() -> Vec<u8> {
         vec![
             0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,

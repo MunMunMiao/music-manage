@@ -194,9 +194,11 @@ fn row_menu_groups_plugin_items_by_group_and_order(cx: &mut TestAppContext) {
             "ctx-group-view",
             "ctx-probe-look",
             "ctx-cover-viewer-view",
+            "ctx-lyrics-view",
             "ctx-group-edit",
             "ctx-probe-fix",
             "ctx-properties-edit",
+            "ctx-lyrics-edit",
             "ctx-group-process",
             "ctx-transcode-add",
             "ctx-transcode-transcode-as",
@@ -844,6 +846,23 @@ fn selection_library_and_cover_events_expose_updated_state(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn notify_plugin_settings_changed_broadcasts_plugin_event(cx: &mut TestAppContext) {
+    let Boot { state, .. } = boot(cx);
+    let host = cx.read(|cx| state.read(cx).plugin_host(None));
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let observed = Rc::clone(&seen);
+    let _sub = cx.update(|cx| {
+        cx.subscribe(&host.services().events(cx), move |_, event, _| {
+            if let HostEvent::PluginSettingsChanged { plugin } = event {
+                observed.borrow_mut().push(*plugin);
+            }
+        })
+    });
+    cx.update(|cx| host.services().notify_plugin_settings_changed("lyrics", cx));
+    assert_eq!(*seen.borrow(), vec!["lyrics"]);
+}
+
+#[gpui_kit::test]
 fn command_center_runs_plugin_command(cx: &mut TestAppContext) {
     let probe = install_probe(cx);
     let Boot { window, state, .. } = boot(cx);
@@ -1020,6 +1039,7 @@ fn removed_menu_actions_are_gone(cx: &mut TestAppContext) {
                 .collect::<Vec<_>>(),
             [
                 "cover-viewer",
+                "lyrics",
                 "peak-meter",
                 "spectrum",
                 "oscilloscope",

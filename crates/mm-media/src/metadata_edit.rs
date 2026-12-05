@@ -30,6 +30,9 @@ use crate::cue::{
     CueError, CueErrorCode, CueFieldPatch, CueSheet, CueTrackPatch, cue_sheet_to_new_tracks,
     decode_cue_buffer, parse_cue_sheet, rewrite_cue_text, validate_cue_file_path,
 };
+use crate::lyrics::{
+    SidecarWriteOp, decode_lyrics_bytes, read_sidecar_lrc_bytes, write_sidecar_lrc_atomic,
+};
 use crate::support::{
     dotted_extension, mtime_unix_secs, now_iso, open_regular_file, open_regular_file_with,
     ordinary_path, parse_int_pair, parse_year_prop, path_to_string, read_regular_file,
@@ -207,6 +210,16 @@ pub struct ApplyEditsRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SidecarLrcSnapshot {
+    pub path: String,
+    /// `None` means the sidecar `.lrc` did not exist on disk.
+    pub raw_base64: Option<String>,
+    /// Short UTF-8 text preview (used for edit-history diff display).
+    pub preview_text: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 enum TrackSnapshot {
     #[serde(rename = "file")]
@@ -217,6 +230,12 @@ enum TrackSnapshot {
         had_cover: bool,
         #[serde(rename = "coverMime")]
         cover_mime: Option<String>,
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            rename = "sidecarLrc"
+        )]
+        sidecar_lrc: Option<SidecarLrcSnapshot>,
     },
     #[serde(rename = "cue")]
     Cue {
@@ -227,6 +246,15 @@ enum TrackSnapshot {
         #[serde(rename = "rawBase64")]
         raw_base64: String,
         properties: BTreeMap<String, Vec<String>>,
+    },
+    /// A pure `.lrc` sidecar edit (or a CUE track whose lyrics live only in its sidecar).
+    #[serde(rename = "sidecarLrc")]
+    SidecarLrc {
+        path: String,
+        #[serde(rename = "rawBase64")]
+        raw_base64: Option<String>,
+        #[serde(rename = "previewText")]
+        preview_text: Option<String>,
     },
 }
 
@@ -499,6 +527,220 @@ pub async fn apply_track_edits(
     })
 }
 
+/// Applies one track's planned lyrics write (embedded tags and/or a sidecar `.lrc`) under the
+/// same per-path write gate and undo journal as every other metadata edit. Returns the batch id.
+///
+/// `_data_dir` is part of the edit API for symmetry with [`apply_track_edits`]; a lyrics edit
+/// stores no cover backups, so it is unused.
+pub(crate) async fn apply_single_track_lyrics_edit(
+    handle: &LibraryDatabase,
+    _data_dir: &Path,
+    track_id: i64,
+    embedded_fields: &BTreeMap<String, FieldAction>,
+    sidecar_path: Option<&Path>,
+    sidecar_op: &SidecarWriteOp,
+) -> Result<i64, EditError> {
+    if embedded_fields.is_empty() && matches!(sidecar_op, SidecarWriteOp::Unchanged) {
+        return Err(EditError::invalid_input("Lyrics edit includes no changes"));
+    }
+    if !embedded_fields.is_empty() {
+        let plan = TrackEditPlan {
+            track_id,
+            fields: embedded_fields.clone(),
+            cover: None,
+        };
+        validate_field_values(std::slice::from_ref(&plan))?;
+    }
+    let detail = {
+        let repo = LibraryRepository::new(handle.clone());
+        edit_off_thread(move || Ok(repo.get_tracks(&[track_id])?)).await?
+    }
+    .into_iter()
+    .next()
+    .ok_or_else(|| EditError::not_found(format!("Track {track_id} not found")))?;
+    if !embedded_fields.is_empty()
+        && detail.row.cue_path.is_some()
+        && detail.row.cue_track_no.is_some()
+    {
+        return Err(EditError::unsupported(
+            "CUE tracks do not have embedded lyrics",
+        ));
+    }
+    let sidecar_target = if matches!(sidecar_op, SidecarWriteOp::Unchanged) {
+        None
+    } else {
+        Some(
+            sidecar_path
+                .map(Path::to_path_buf)
+                .ok_or_else(|| EditError::invalid_input("Missing sidecar .lrc path"))?,
+        )
+    };
+
+    let mut lock_paths = Vec::new();
+    if !embedded_fields.is_empty() {
+        lock_paths.push(PathBuf::from(&detail.row.path));
+    }
+    if let Some(path) = &sidecar_target {
+        lock_paths.push(path.clone());
+    }
+    let _guards = GLOBAL_WRITE_GATE.acquire_paths(lock_paths).await;
+
+    let before_sidecar = match &sidecar_target {
+        Some(path) => {
+            let path = path.clone();
+            edit_off_thread(move || {
+                read_sidecar_lrc_bytes(&path).map_err(|error| EditError::io(error.message))
+            })
+            .await?
+        }
+        None => None,
+    };
+    let before_sidecar_snapshot = sidecar_target
+        .as_deref()
+        .map(|path| sidecar_before_snapshot(path, before_sidecar.as_deref()));
+
+    let mut recorded = Vec::new();
+    let mut refreshed_rows = Vec::new();
+    let mut modified_sidecar = None;
+
+    if !embedded_fields.is_empty() {
+        let path = PathBuf::from(&detail.row.path);
+        let (before_meta, id3v2_version) = {
+            let path = path.clone();
+            edit_off_thread(move || {
+                let meta =
+                    read_audio_metadata(&path).map_err(|error| EditError::io(error.to_string()))?;
+                Ok((meta, detect_id3v2_major_version(&path)))
+            })
+            .await?
+        };
+        let before_had_cover = !before_meta.pictures.is_empty();
+        let before_mime = before_meta
+            .pictures
+            .first()
+            .map(|picture| picture.mime_type.clone());
+        let next_properties = compute_next_properties(&before_meta.properties, embedded_fields);
+        let outcome = write_file_in_place(&path, &next_properties, None, id3v2_version).await?;
+        if !outcome.unsaved_fields.is_empty() {
+            return Err(EditError::io(format!(
+                "Unable to save lyrics fields: {}",
+                outcome.unsaved_fields.join(", ")
+            )));
+        }
+        refreshed_rows.push(build_updated_track_row(
+            &detail,
+            &path,
+            &outcome.after_meta,
+        )?);
+        let after_had_cover = !outcome.after_meta.pictures.is_empty();
+        let after_mime = outcome
+            .after_meta
+            .pictures
+            .first()
+            .map(|picture| picture.mime_type.clone());
+        let after_sidecar_snapshot = if let (Some(target), op) = (&sidecar_target, sidecar_op) {
+            apply_sidecar_op(target, op)?;
+            modified_sidecar = Some(target.clone());
+            sidecar_after_snapshot(target, op)
+        } else {
+            None
+        };
+        recorded.push(RecordedItem {
+            track_id,
+            before: serde_json::to_string(&TrackSnapshot::File {
+                path: detail.row.path.clone(),
+                properties: before_meta.properties,
+                had_cover: before_had_cover,
+                cover_mime: before_mime,
+                sidecar_lrc: before_sidecar_snapshot,
+            })
+            .map_err(|error| EditError::io(error.to_string()))?,
+            after: serde_json::to_string(&TrackSnapshot::File {
+                path: detail.row.path.clone(),
+                properties: outcome.after_meta.properties,
+                had_cover: after_had_cover,
+                cover_mime: after_mime,
+                sidecar_lrc: after_sidecar_snapshot,
+            })
+            .map_err(|error| EditError::io(error.to_string()))?,
+            before_cover_file: None,
+        });
+    } else if let Some(target) = &sidecar_target {
+        apply_sidecar_op(target, sidecar_op)?;
+        modified_sidecar = Some(target.clone());
+        let after = sidecar_after_snapshot(target, sidecar_op);
+        recorded.push(RecordedItem {
+            track_id,
+            before: serde_json::to_string(&TrackSnapshot::SidecarLrc {
+                path: path_to_string(target),
+                raw_base64: before_sidecar_snapshot
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.raw_base64.clone()),
+                preview_text: before_sidecar_snapshot
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.preview_text.clone()),
+            })
+            .map_err(|error| EditError::io(error.to_string()))?,
+            after: serde_json::to_string(&TrackSnapshot::SidecarLrc {
+                path: path_to_string(target),
+                raw_base64: after
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.raw_base64.clone()),
+                preview_text: after
+                    .as_ref()
+                    .and_then(|snapshot| snapshot.preview_text.clone()),
+            })
+            .map_err(|error| EditError::io(error.to_string()))?,
+            before_cover_file: None,
+        });
+    }
+
+    if let Some(path) = modified_sidecar {
+        sync_parent_dirs_off_thread(vec![path]).await;
+    }
+    let committed = {
+        let handle = handle.clone();
+        edit_off_thread(move || {
+            record_edits(&handle, refreshed_rows, EditSource::UiSingle, "", &recorded)
+        })
+        .await?
+    };
+    committed.ok_or_else(|| EditError::io("Lyrics edit recorded no items"))
+}
+
+fn apply_sidecar_op(path: &Path, op: &SidecarWriteOp) -> Result<(), EditError> {
+    let bytes = match op {
+        SidecarWriteOp::Unchanged => return Ok(()),
+        SidecarWriteOp::Write(text) => Some(text.as_bytes()),
+        SidecarWriteOp::Delete => None,
+    };
+    write_sidecar_lrc_atomic(path, bytes).map_err(|error| EditError::io(error.message))
+}
+
+fn sidecar_before_snapshot(path: &Path, bytes: Option<&[u8]>) -> SidecarLrcSnapshot {
+    SidecarLrcSnapshot {
+        path: path_to_string(path),
+        raw_base64: bytes.map(|bytes| STANDARD.encode(bytes)),
+        preview_text: bytes.and_then(|bytes| decode_lyrics_bytes(bytes).ok()),
+    }
+}
+
+fn sidecar_after_snapshot(path: &Path, op: &SidecarWriteOp) -> Option<SidecarLrcSnapshot> {
+    match op {
+        SidecarWriteOp::Unchanged => None,
+        SidecarWriteOp::Write(text) => Some(SidecarLrcSnapshot {
+            path: path_to_string(path),
+            raw_base64: Some(STANDARD.encode(text.as_bytes())),
+            preview_text: Some(text.clone()),
+        }),
+        SidecarWriteOp::Delete => Some(SidecarLrcSnapshot {
+            path: path_to_string(path),
+            raw_base64: None,
+            preview_text: None,
+        }),
+    }
+}
+
 /// Target artwork resolved once per edit request and shared by every track it is written to:
 /// each write borrows this buffer on the blocking pool instead of copying it.
 type SharedPictures = Arc<[TaglibPictureInput]>;
@@ -643,15 +885,16 @@ pub fn get_edit_batch_diff(
         let path = match &before {
             TrackSnapshot::File { path, .. } => path.clone(),
             TrackSnapshot::Cue { cue_path, .. } => cue_path.clone(),
+            TrackSnapshot::SidecarLrc { path, .. } => path.clone(),
         };
         let before_props = snapshot_properties(&before);
         let after_props = snapshot_properties(&after);
         diff_items.push(EditBatchDiffItem {
             track_id: row.track_id,
             path,
-            diffs: diff_property_maps(before_props, after_props),
+            diffs: diff_property_maps(&before_props, &after_props),
             cover_changed,
-            title: edited_title(before_props, after_props),
+            title: edited_title(&before_props, &after_props),
         });
     }
     Ok(EditBatchDiff {
@@ -683,10 +926,18 @@ pub async fn undo_edit_batch(
     let lock_paths = items
         .iter()
         .filter_map(|row| parse_snapshot(&row.before).ok())
-        .map(|snapshot| match snapshot {
-            TrackSnapshot::File { path, .. } | TrackSnapshot::Cue { cue_path: path, .. } => {
-                PathBuf::from(path)
+        .flat_map(|snapshot| match snapshot {
+            TrackSnapshot::File {
+                path, sidecar_lrc, ..
+            } => {
+                let mut paths = vec![PathBuf::from(path)];
+                if let Some(sidecar) = sidecar_lrc {
+                    paths.push(PathBuf::from(sidecar.path));
+                }
+                paths
             }
+            TrackSnapshot::Cue { cue_path, .. } => vec![PathBuf::from(cue_path)],
+            TrackSnapshot::SidecarLrc { path, .. } => vec![PathBuf::from(path)],
         })
         .collect::<Vec<_>>();
     let _guards = GLOBAL_WRITE_GATE.acquire_paths(lock_paths).await;
@@ -730,6 +981,7 @@ pub async fn undo_edit_batch(
                     properties,
                     had_cover,
                     cover_mime,
+                    sidecar_lrc,
                 } => {
                     restore_file_snapshot(
                         &path,
@@ -745,6 +997,17 @@ pub async fn undo_edit_batch(
                     if let Some(cover_file) = &row.before_cover_file {
                         retired_cover_files.push(cover_file.clone());
                     }
+                    if let Some(sidecar) = &sidecar_lrc {
+                        restore_sidecar(&sidecar.path, sidecar.raw_base64.as_deref())?;
+                        replaced_paths.push(PathBuf::from(&sidecar.path));
+                    }
+                    replaced_paths.push(PathBuf::from(path));
+                    restored_track_ids.push(row.track_id);
+                }
+                TrackSnapshot::SidecarLrc {
+                    path, raw_base64, ..
+                } => {
+                    restore_sidecar(&path, raw_base64.as_deref())?;
                     replaced_paths.push(PathBuf::from(path));
                     restored_track_ids.push(row.track_id);
                 }
@@ -1082,6 +1345,7 @@ async fn apply_file_edit(
             properties: before_props,
             had_cover: before_had_cover,
             cover_mime: before_mime,
+            sidecar_lrc: None,
         })
         .map_err(|error| EditError::io(error.to_string()))?,
         after: serde_json::to_string(&TrackSnapshot::File {
@@ -1089,6 +1353,7 @@ async fn apply_file_edit(
             properties: after_props,
             had_cover: after_had_cover,
             cover_mime: after_mime,
+            sidecar_lrc: None,
         })
         .map_err(|error| EditError::io(error.to_string()))?,
         before_cover_file,
@@ -1592,11 +1857,36 @@ fn parse_snapshot(raw: &str) -> Result<TrackSnapshot, EditError> {
         .map_err(|error| EditError::io(format!("Invalid edit snapshot: {error}")))
 }
 
-fn snapshot_properties(snapshot: &TrackSnapshot) -> &BTreeMap<String, Vec<String>> {
+/// Properties recorded by a snapshot, with the virtual `SIDECAR_LRC` key standing in for a
+/// sidecar `.lrc` edit so edit history shows it like any tag change.
+fn snapshot_properties(snapshot: &TrackSnapshot) -> BTreeMap<String, Vec<String>> {
     match snapshot {
-        TrackSnapshot::File { properties, .. } | TrackSnapshot::Cue { properties, .. } => {
-            properties
+        TrackSnapshot::File {
+            properties,
+            sidecar_lrc,
+            ..
+        } => {
+            let mut props = properties.clone();
+            push_sidecar_preview(&mut props, sidecar_lrc.as_ref());
+            props
         }
+        TrackSnapshot::Cue { properties, .. } => properties.clone(),
+        TrackSnapshot::SidecarLrc { preview_text, .. } => {
+            let mut props = BTreeMap::new();
+            if let Some(preview) = preview_text {
+                props.insert("SIDECAR_LRC".to_owned(), vec![preview.clone()]);
+            }
+            props
+        }
+    }
+}
+
+fn push_sidecar_preview(
+    properties: &mut BTreeMap<String, Vec<String>>,
+    sidecar: Option<&SidecarLrcSnapshot>,
+) {
+    if let Some(preview) = sidecar.and_then(|sidecar| sidecar.preview_text.as_ref()) {
+        properties.insert("SIDECAR_LRC".to_owned(), vec![preview.clone()]);
     }
 }
 
@@ -1729,6 +2019,20 @@ async fn restore_file_snapshot(
     Ok(())
 }
 
+/// Restores a sidecar `.lrc` from an undo snapshot: exact bytes when recorded, or deletion when
+/// the batch created it.
+fn restore_sidecar(path: &str, raw_base64: Option<&str>) -> Result<(), EditError> {
+    let bytes =
+        match raw_base64 {
+            Some(encoded) => Some(STANDARD.decode(encoded).map_err(|error| {
+                EditError::io(format!("Invalid sidecar .lrc snapshot: {error}"))
+            })?),
+            None => None,
+        };
+    write_sidecar_lrc_atomic(Path::new(path), bytes.as_deref())
+        .map_err(|error| EditError::io(error.message))
+}
+
 fn find_last_slice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() || haystack.len() < needle.len() {
         return None;
@@ -1839,6 +2143,7 @@ fn metadata_reads_reject_fifo_audio_and_covers_without_blocking() {
                     properties: BTreeMap::new(),
                     had_cover: false,
                     cover_mime: None,
+                    sidecar_lrc: None,
                 };
                 let error = restore_file_snapshot(
                     &path,

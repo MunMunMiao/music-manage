@@ -740,6 +740,7 @@ fn empty_bottom_dock_scrolls_and_keeps_launchers_accessible(cx: &mut TestAppCont
 
     let launchers = [
         "empty-new-cover-viewer",
+        "empty-new-lyrics",
         "empty-new-peak-meter",
         "empty-new-spectrum",
         "empty-new-oscilloscope",
@@ -747,7 +748,7 @@ fn empty_bottom_dock_scrolls_and_keeps_launchers_accessible(cx: &mut TestAppCont
         "empty-new-chat",
         "empty-new-transcode",
     ];
-    for height in [420., 240., 148.] {
+    for height in [460., 240., 148.] {
         let state = boot_state(cx, false, |_| {});
         state.update(cx, |state, cx| {
             state.set_dock_open(DockZoneId::Bottom, true, cx);
@@ -790,7 +791,7 @@ fn empty_bottom_dock_scrolls_and_keeps_launchers_accessible(cx: &mut TestAppCont
                 "top launcher {} clipped in a {height}px dock",
                 ordered[0].0
             );
-            if height >= 420. {
+            if height >= 460. {
                 // A tall empty dock fits and centres every launcher without scrolling.
                 for (id, bounds) in &ordered {
                     assert!(contained(*bounds), "{id} clipped in a tall dock");
