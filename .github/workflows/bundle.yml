@@ -4,9 +4,9 @@ name: Bundle
 # artifacts. It never creates a release or publishes anything, and it never runs
 # for a fork (workflow_dispatch only).
 #
-# mm-audio and mm-media resolve bundled sidecars relative to current_exe() at
+# rv-audio and rv-media resolve bundled sidecars relative to current_exe() at
 # <exe_dir>/resources/binaries/<tool>-<triple>[.exe], and also under
-# MM_RESOURCES_PATH/binaries/.
+# RV_RESOURCES_PATH/binaries/.
 on:
   workflow_dispatch:
 
@@ -57,20 +57,20 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked
 
-      - name: Assemble Music Manage.app and disk image
+      - name: Assemble Reelvox.app and disk image
         env:
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          app="release/macos/Music Manage.app"
+          app="release/macos/Reelvox.app"
           rm -rf "$app"
           mkdir -p \
             "$app/Contents/MacOS/resources" \
             "$app/Contents/Resources/binaries" \
             "$app/Contents/Resources/scripts/build-ffmpeg"
-          cp target/release/music-manage "$app/Contents/MacOS/music-manage"
-          chmod +x "$app/Contents/MacOS/music-manage"
+          cp target/release/reelvox "$app/Contents/MacOS/reelvox"
+          chmod +x "$app/Contents/MacOS/reelvox"
           cp resources/icons/icon.icns "$app/Contents/Resources/icon.icns"
           cp -R resources/binaries/. "$app/Contents/Resources/binaries/"
           chmod +x "$app/Contents/Resources/binaries"/ffmpeg-* "$app/Contents/Resources/binaries"/ffprobe-*
@@ -91,13 +91,13 @@ jobs:
           <plist version="1.0">
           <dict>
             <key>CFBundleName</key>
-            <string>Music Manage</string>
+            <string>Reelvox</string>
             <key>CFBundleDisplayName</key>
-            <string>Music Manage</string>
+            <string>Reelvox</string>
             <key>CFBundleIdentifier</key>
-            <string>dev.musicmanage.desktop</string>
+            <string>dev.reelvox.desktop</string>
             <key>CFBundleExecutable</key>
-            <string>music-manage</string>
+            <string>reelvox</string>
             <key>CFBundleIconFile</key>
             <string>icon.icns</string>
             <key>CFBundlePackageType</key>
@@ -139,17 +139,17 @@ jobs:
           fi
 
           hdiutil create \
-            -volname "Music Manage" \
+            -volname "Reelvox" \
             -srcfolder "$app" \
             -ov \
             -format UDZO \
-            "release/music-manage-${TRIPLE}.dmg"
+            "release/reelvox-${TRIPLE}.dmg"
 
       - name: Upload macOS bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-${{ env.TRIPLE }}
-          path: release/music-manage-${{ env.TRIPLE }}.dmg
+          path: release/reelvox-${{ env.TRIPLE }}.dmg
           if-no-files-found: error
 
   windows:
@@ -191,14 +191,14 @@ jobs:
       - name: Stage Windows folder and zip
         run: |
           set -euo pipefail
-          stage="release/music-manage-${TRIPLE}"
+          stage="release/reelvox-${TRIPLE}"
           rm -rf "$stage"
           mkdir -p \
             "$stage/assets" \
             "$stage/resources/binaries" \
             "$stage/resources/icons" \
             "$stage/scripts/build-ffmpeg"
-          cp target/release/music-manage.exe "$stage/music-manage.exe"
+          cp target/release/reelvox.exe "$stage/reelvox.exe"
           cp -R resources/binaries/. "$stage/resources/binaries/"
           cp resources/icons/icon.ico "$stage/resources/icons/icon.ico"
           cp -R assets/skills "$stage/assets/skills"
@@ -209,13 +209,13 @@ jobs:
             scripts/build-ffmpeg/versions.env \
             "$stage/scripts/build-ffmpeg/"
           cp -R scripts/build-ffmpeg/LICENSES "$stage/scripts/build-ffmpeg/LICENSES"
-          powershell.exe -NoProfile -Command "Compress-Archive -Path 'release/music-manage-${TRIPLE}' -DestinationPath 'release/music-manage-${TRIPLE}.zip' -Force"
+          powershell.exe -NoProfile -Command "Compress-Archive -Path 'release/reelvox-${TRIPLE}' -DestinationPath 'release/reelvox-${TRIPLE}.zip' -Force"
 
       - name: Upload Windows bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-${{ env.TRIPLE }}
-          path: release/music-manage-${{ env.TRIPLE }}.zip
+          path: release/reelvox-${{ env.TRIPLE }}.zip
           if-no-files-found: error
 
   linux:
@@ -253,14 +253,14 @@ jobs:
       - name: Stage Linux folder and archive
         run: |
           set -euo pipefail
-          stage="release/music-manage-${TRIPLE}"
+          stage="release/reelvox-${TRIPLE}"
           rm -rf "$stage"
           mkdir -p \
             "$stage/assets" \
             "$stage/resources" \
             "$stage/scripts/build-ffmpeg"
-          cp target/release/music-manage "$stage/music-manage"
-          chmod +x "$stage/music-manage"
+          cp target/release/reelvox "$stage/reelvox"
+          chmod +x "$stage/reelvox"
           cp -R resources/icons "$stage/resources/icons"
           cp -R assets/skills "$stage/assets/skills"
           cp -R licenses "$stage/licenses"
@@ -270,11 +270,11 @@ jobs:
             scripts/build-ffmpeg/versions.env \
             "$stage/scripts/build-ffmpeg/"
           cp -R scripts/build-ffmpeg/LICENSES "$stage/scripts/build-ffmpeg/LICENSES"
-          tar -czf "release/music-manage-${TRIPLE}.tar.gz" -C release "music-manage-${TRIPLE}"
+          tar -czf "release/reelvox-${TRIPLE}.tar.gz" -C release "reelvox-${TRIPLE}"
 
       - name: Upload Linux bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bundle-${{ env.TRIPLE }}
-          path: release/music-manage-${{ env.TRIPLE }}.tar.gz
+          path: release/reelvox-${{ env.TRIPLE }}.tar.gz
           if-no-files-found: error

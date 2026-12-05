@@ -1,7 +1,7 @@
 name: Linux native dependencies
 description: >-
   Install the native build dependencies and FFmpeg on Linux, reusing the downloaded .deb files
-  from the Actions cache, and export MM_FFMPEG_PATH / MM_FFPROBE_PATH.
+  from the Actions cache, and export RV_FFMPEG_PATH / RV_FFPROBE_PATH.
 
 inputs:
   save-cache:
@@ -61,8 +61,8 @@ runs:
         "${apt_get[@]}" autoclean
         sudo rm -rf "$archives/partial" "$archives/lock"
         sudo chown -R "$(id -u):$(id -g)" "$archives"
-        echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
-        echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+        echo "RV_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+        echo "RV_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
 
     - name: Save downloaded packages
       if: inputs.save-cache == 'true' && steps.restore.outputs.cache-hit != 'true'

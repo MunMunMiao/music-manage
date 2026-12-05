@@ -1,6 +1,6 @@
 # LAME 3.100
 
-Music Manage's FFmpeg build uses the LAME MP3 encoder (`libmp3lame`) as a static library. LAME's project sites are <https://lame.sourceforge.io/> and <http://www.mp3dev.org/>. The corresponding release archive and checksum are in `SOURCE_OFFER.md`.
+Reelvox's FFmpeg build uses the LAME MP3 encoder (`libmp3lame`) as a static library. LAME's project sites are <https://lame.sourceforge.io/> and <http://www.mp3dev.org/>. The corresponding release archive and checksum are in `SOURCE_OFFER.md`.
 
 The release includes the GNU Library General Public License, version 2 (`COPYING`, reproduced as `LGPL-2.0.txt`); the encoder source headers permit version 2 or later. The upstream README credits The LAME Project (1999–2011), Mark Taylor (1999–2001), Michael Cheng (1998), and Michael Hipp (1995–1997, mpglib). Individual files retain their own notices.
 

@@ -16,7 +16,7 @@ where the source records them.
 - **Decision:** Keep the pure-Rust GPUI desktop shell. There is no active
   `src-tauri`, npm, Vite, or React frontend. Tauri, Electron, and a Node frontend
   are rejected architectural directions.
-- **Why:** The live workspace uses `mm-ui` for GPUI and Rust crates for its
+- **Why:** The live workspace uses `rv-ui` for GPUI and Rust crates for its
   application services and engines. [desktop-redesign.md](desktop-redesign.md)
   and [README-desktop.md](README-desktop.md) are historical design notes, not
   the current architecture contract.
@@ -24,17 +24,17 @@ where the source records them.
 - **Evidence:** [AGENTS.md §1](../AGENTS.md#1-architecture--repository-truth)
   and the [workspace manifest](../Cargo.toml).
 
-## 2. No mm-api crate
+## 2. No rv-api crate
 
 - **Date recorded:** 2026-11-30.
-- **Decision:** The RPC surface belongs to `mm-app`; do not introduce `mm-api`.
+- **Decision:** The RPC surface belongs to `rv-app`; do not introduce `rv-api`.
 - **Why:** `AppService::dispatch` already implements the RPC methods defined in
-  `mm-core`. The historical proposal for `mm-api` does not describe the current
+  `rv-core`. The historical proposal for `rv-api` does not describe the current
   workspace's application-service boundary.
 - **Revisit only if:** The application-service/RPC boundary is deliberately
   replaced and the new architecture requires a separate API crate.
-- **Evidence:** [mm-app's crate contract](../crates/mm-app/src/lib.rs),
-  [RPC dispatch](../crates/mm-app/src/dispatch.rs), and
+- **Evidence:** [rv-app's crate contract](../crates/rv-app/src/lib.rs),
+  [RPC dispatch](../crates/rv-app/src/dispatch.rs), and
   [AGENTS.md §2](../AGENTS.md#2-crate-dependency-tiers--isolation-rules).
 
 ## 3. Never commit merged message catalogs
@@ -43,20 +43,20 @@ where the source records them.
 - **Decision:** Store host-area catalogs in `messages/parts/` and plugin-area catalogs in
   `crates/plugins/<id>/messages/` as `<area>.<locale>.json` files.
   Never commit merged `messages/<locale>.json` files.
-- **Why:** `mm-i18n/build.rs` validates and merges the parts into
+- **Why:** `rv-i18n/build.rs` validates and merges the parts into
   `$OUT_DIR/messages/<locale>.json` at compile time. Committing that generated
   output would introduce a second copy of the catalogs to keep in sync.
 - **Revisit only if:** Build-time catalog generation is replaced by a documented
   requirement that cannot use `$OUT_DIR`, while preserving one authoritative
   source and locale/key/placeholder parity.
 - **Evidence:** [Message catalog contract](../messages/README.md),
-  [build script](../crates/mm-i18n/build.rs), and [.gitignore](../.gitignore).
+  [build script](../crates/rv-i18n/build.rs), and [.gitignore](../.gitignore).
 
 ## 4. Business modules never hand-roll generic controls
 
 - **Date recorded:** 2026-11-30.
 - **Decision:** Use `gpui-component` / `gpui-base` controls. Domain-specific
-  Layer-2 wrappers live exclusively in `crates/mm-ui-kit/src/components/`.
+  Layer-2 wrappers live exclusively in `crates/rv-ui-kit/src/components/`.
 - **Why:** The component contract preserves shared accessibility, focus, RTL,
   theme contrast, and testing behavior. Rule 5 bans legacy generic controls and
   limits documented domain exceptions to zero growth.
@@ -78,7 +78,7 @@ where the source records them.
 - **Revisit only if:** Upstream can redraw the handle without invalidating the
   window, and the 60-step dock regression test still records zero workbench
   notifications and zero root renders.
-- **Evidence:** [Dock splitter exception and regression-test reference](../crates/mm-ui/src/layout/panel_resize_handle.rs).
+- **Evidence:** [Dock splitter exception and regression-test reference](../crates/rv-ui/src/layout/panel_resize_handle.rs).
 
 ## 6. The track table stays hand-rolled
 
@@ -92,7 +92,7 @@ where the source records them.
   every move, breaking the local-drag rendering contract used by the large table.
 - **Revisit only if:** Upstream stops invalidating the window from `TableState`'s
   resize drag and the same comparison records zero parent renders for both tables.
-- **Evidence:** [Track-table exception and regression-test reference](../crates/mm-ui/src/library/mod.rs).
+- **Evidence:** [Track-table exception and regression-test reference](../crates/rv-ui/src/library/mod.rs).
 
 ## 7. FFmpeg and ffprobe remain external LGPL sidecars
 
@@ -102,19 +102,19 @@ where the source records them.
   statically link FFmpeg into a workspace crate.
 - **Why:** This preserves the repository's process boundary and its documented
   binary distribution, license, and source-offer requirements. Runtime binary
-  resolution belongs to `mm-media/src/binaries.rs`.
+  resolution belongs to `rv-media/src/binaries.rs`.
 - **Revisit only if:** The sidecar and licensing policy is explicitly replaced,
   including a review of the resulting distribution and source-offer obligations.
 - **Evidence:** [AGENTS.md §6](../AGENTS.md#6-audio-playback--lgpl-ffmpeg-sidecar-governance),
-  [binary resolution](../crates/mm-media/src/binaries.rs), and
+  [binary resolution](../crates/rv-media/src/binaries.rs), and
   [FFmpeg build scripts and license materials](../scripts/build-ffmpeg/).
 
-## 8. No unsafe outside mm-taglib
+## 8. No unsafe outside rv-taglib
 
 - **Date recorded:** 2026-11-30.
-- **Decision:** Keep all `unsafe` inside `crates/mm-taglib`. Other workspace
-  crates declare `#![forbid(unsafe_code)]`; `mm-taglib` exposes only safe Rust APIs.
-- **Why:** `mm-taglib` is the sole FFI boundary. Keeping its native operations
+- **Decision:** Keep all `unsafe` inside `crates/rv-taglib`. Other workspace
+  crates declare `#![forbid(unsafe_code)]`; `rv-taglib` exposes only safe Rust APIs.
+- **Why:** `rv-taglib` is the sole FFI boundary. Keeping its native operations
   internal and catching C++ exceptions there confines the safety review to that
   boundary. Rule 2 enforces this isolation and rejects public unsafe APIs.
 - **Revisit only if:** The FFI isolation architecture is explicitly replaced with
@@ -130,10 +130,10 @@ where the source records them.
   vulnerability, and cargo-deny reports "no safe upgrade is available". **The
   dependency is not removable by us:** `cargo tree -i chrono --depth 1` shows it is
   pulled in transitively by `gpui-pre`, `gpui-pre-scheduler`, `rmcp`, `rusqlite` and
-  `schemars`. The workspace's own use is narrow: `mm_core::now_iso` (`time.rs`)
+  `schemars`. The workspace's own use is narrow: `rv_core::now_iso` (`time.rs`)
   formats every wire timestamp, and a few call sites parse or compute dates
-  (`mm-core` `tag_value.rs`, `mm-db` `schema.rs`, `mm-ai` `oauth.rs` and `compaction.rs`,
-  `mm-secrets` `diagnostics.rs`). Replacing them would not remove the crate from the
+  (`rv-core` `tag_value.rs`, `rv-db` `schema.rs`, `rv-ai` `oauth.rs` and `compaction.rs`,
+  `rv-secrets` `diagnostics.rs`). Replacing them would not remove the crate from the
   graph and would therefore leave the advisory firing. Migrating our own call sites is
   churn with no supply-chain benefit.
 - **Revisit only if:** every transitive dependency drops chrono, or a maintained fork
@@ -145,7 +145,7 @@ where the source records them.
 ## 10. Contract-surface leakage is checked by Rule 8, not `cargo-check-external-types`
 
 - **Date recorded:** 2026-11-30.
-- **Decision:** enforce "`mm-core` must not expose a dependency" with Rule 8 inside
+- **Decision:** enforce "`rv-core` must not expose a dependency" with Rule 8 inside
   `xtask` (`xtask/src/rules/contract.rs`).
 - **Why:** `cargo-check-external-types` 0.5.0 cannot run on this toolchain — it
   requires rustdoc JSON format 57 while nightly emits 61, and stable rustdoc rejects
@@ -202,13 +202,13 @@ where the source records them.
 - **Revisit only if:** `ElementSnapshot` gains an action accessor, `debug_a11y_tree_json`
   starts emitting actions, or `gpui_fast::a11y::set_a11y_active_for_tests` becomes
   public (which would also let the test drop its re-exec workaround).
-- **Evidence:** [tests.rs](../crates/mm-ui/src/tests.rs) (the comment above the re-exec
-  block) and [command_center.rs](../crates/mm-ui/src/layout/command_center.rs).
+- **Evidence:** [tests.rs](../crates/rv-ui/src/tests.rs) (the comment above the re-exec
+  block) and [command_center.rs](../crates/rv-ui/src/layout/command_center.rs).
 
 ## 13. Real-time audio behaviour is tested on a virtual clock; only device scheduling is local-only
 
 - **Date recorded:** 2026-12-01; revised 2026-12-02.
-- **Decision:** `mm-audio`'s output engine reads time through an injected `EngineClock`
+- **Decision:** `rv-audio`'s output engine reads time through an injected `EngineClock`
   (`Instant::now` in production, a manual clock in tests), and its state-machine tests
   drive `OutputEngine::on_wake` from a discrete-event simulation (`SimulatedOutput`): the
   loop wakes exactly at the deadline it asked for and a simulated device pulls 10 ms periods.
@@ -217,18 +217,18 @@ where the source records them.
   run in CI with exact assertions. Only
   `real_device_stream_stops_callbacks_on_stop_and_pause_grace` (does pausing a cpal stream
   stop the OS callback thread?) and the latency benchmarks in
-  `crates/mm-audio/tests/perf_and_stress.rs` carry `#[ignore]`.
+  `crates/rv-audio/tests/perf_and_stress.rs` carry `#[ignore]`.
 - **Why:** the earlier tests asserted wall-clock scheduling of a drain thread ("resumes
   under 50 ms", "at least five ticks in 200 ms"), which shared CI runners cannot provide, so
   they were ignored and CI lost the state machine. Separating *what* the engine does from
   *when* the OS schedules it restores that coverage; the remaining ignored items measure
   the OS and hardware, which only a machine with an audio device can.
 - **Consequence:** a regression in real device scheduling or resume latency is caught only by
-  `cargo test -p mm-audio -- --ignored` on a machine with audio output.
+  `cargo test -p rv-audio -- --ignored` on a machine with audio output.
 - **Revisit only if:** CI gains an audio device that schedules callbacks; then un-ignore the
   real-device test and the latency benchmark.
-- **Evidence:** `crates/mm-audio/src/player/engine.rs` (`EngineClock`,
-  `OutputEngine::on_wake`), `crates/mm-audio/src/player/tests/` (`SimulatedOutput`), and
+- **Evidence:** `crates/rv-audio/src/player/engine.rs` (`EngineClock`,
+  `OutputEngine::on_wake`), `crates/rv-audio/src/player/tests/` (`SimulatedOutput`), and
   mutation checks recorded on 2026-12-02 (a `>=`→`>` grace boundary, a paused loop that keeps
   ticking, a RepeatOne end that does not restart, and a wall-clock deadline each fail the
   suite).
@@ -249,7 +249,7 @@ where the source records them.
   code correctly, or the overflow is traced to a fixable cause; then remove the
   `#[cfg(target_os = "macos")]`.
 - **Evidence:** CI run `46704742802`, job `test (ubuntu-latest)`, and
-  `crates/mm-ui/tests/rendering.rs`.
+  `crates/rv-ui/tests/rendering.rs`.
 
 ## 15. Complexity is guarded by deterministic work counts, not wall-clock time
 
@@ -257,17 +257,17 @@ where the source records them.
 - **Decision:** CI guards algorithmic complexity by counting work at two sizes and requiring
   near-linear growth (≤ 1.25 × the size ratio, which admits N·log N and rejects a quadratic
   term above ~8% of the work):
-  - `crates/mm-db/tests/complexity.rs` counts every SQLite VM instruction (a progress handler,
+  - `crates/rv-db/tests/complexity.rs` counts every SQLite VM instruction (a progress handler,
     so triggers and FTS5 shadow tables are included), requires the same set of executed
     statements at both sizes (no N+1), and checks `EXPLAIN QUERY PLAN` of the SQL the
     repository actually ran (no automatic index, no temp B-tree where an index should
     order, the expected index key present).
-  - `crates/mm-app/src/tests/complexity.rs` counts the SQLite VM instructions of the selection
+  - `crates/rv-app/src/tests/complexity.rs` counts the SQLite VM instructions of the selection
     summary and of the `AppService` worklist APIs (id lists, membership counts, paste,
     checked reorder) the same way. The in-memory `TrackSelectionModel` and
     `reorder_selected_in_worklist` it used to count were deleted on 2026-12-02: they had no
     production caller (the UI keeps its own selection slice, and worklist reorders run in
-    `mm-db`).
+    `rv-db`).
 
   The wall-clock tests (`bulk_insert_and_library_query_scale_linearly`, the 100k-track runs
   and the DSP benchmark) remain as `#[ignore = "benchmark: …"]` for local measurement.
@@ -275,7 +275,7 @@ where the source records them.
   no estimator can fit a line through runner noise of that size. Exact counts are
   reproducible on any machine and fail in milliseconds.
 - **Consequence:** CI catches O(N²) regressions in SQL and in the worklist service. Rust-side
-  loops in `mm-db`'s repository are not counted; the ignored benchmarks cover them locally.
+  loops in `rv-db`'s repository are not counted; the ignored benchmarks cover them locally.
 - **Evidence:** the three mutations recorded on 2026-12-02 (an unindexable worklist join,
   an unindexable `track_key` lookup, a `contains` inside the since-deleted in-memory reorder
   loop) grew ×15.35, ×6.10 and ×15.94 for ×4 tracks against a ×5 limit.
@@ -308,9 +308,9 @@ Later entries keep their numbers so existing links stay valid.
   journals the rename).
 - **Revisit only if:** Normal edits must survive a crash without tag damage; that
   requires byte-level recovery beyond the field-level undo journal.
-- **Evidence:** [Metadata edit and restore paths](../crates/mm-media/src/metadata_edit.rs)
+- **Evidence:** [Metadata edit and restore paths](../crates/rv-media/src/metadata_edit.rs)
   and the unchanged unsaved-field rollback test in
-  [edit_batch.rs](../crates/mm-media/src/tests/edit_batch.rs).
+  [edit_batch.rs](../crates/rv-media/src/tests/edit_batch.rs).
 
 ## 18. UI test waits share a 30-second ceiling
 
@@ -320,14 +320,14 @@ Later entries keep their numbers so existing links stay valid.
 - **Why:** The Windows runner needs more than 3 seconds for the async database
   and tag-writing work behind these conditions. Waits return as soon as their
   condition holds; the 30-second ceiling changes patience, not expectations.
-- **Evidence:** [Shared UI wait ceiling](../crates/mm-ui/src/tests.rs).
+- **Evidence:** [Shared UI wait ceiling](../crates/rv-ui/src/tests.rs).
 
 ## 19. Worklist positions are spaced keys, not row numbers
 
 - **Date recorded:** 2026-12-02.
 - **Decision:** `worklist_tracks.position` is an ordering key. Paste and checked reorder
   (`LibraryRepository::paste_worklist_tracks` / `reorder_worklist`, in
-  `crates/mm-db/src/worklist_order.rs`) choose the cheapest of three plans — reuse the
+  `crates/rv-db/src/worklist_order.rs`) choose the cheapest of three plans — reuse the
   existing positions in the new order (rewrites only the moved range), keep the longest
   already-ordered run and give the others keys spaced `POSITION_GAP` (65,536) apart with
   local rebalancing, or respace the whole list. Keys may be negative. Nothing may treat a
@@ -338,14 +338,14 @@ Later entries keep their numbers so existing links stay valid.
   inserts into a spaced list write 10.
 - **Consequence:** the legacy compacting `reorder_worklist_tracks` (used by the
   `worklists.reorderTracks` RPC) still produces dense keys; both shapes order correctly.
-- **Evidence:** `crates/mm-db/src/worklist_tests.rs` and the reorder/paste rows of
-  `crates/mm-db/tests/complexity.rs`.
+- **Evidence:** `crates/rv-db/src/worklist_tests.rs` and the reorder/paste rows of
+  `crates/rv-db/tests/complexity.rs`.
 
 ## 20. No `PRAGMA optimize` / `ANALYZE` on the library database
 
 - **Date recorded:** 2026-12-02.
 - **Decision:** the library database runs without planner statistics.
-- **Why:** every hot query has an index chosen for it, and `crates/mm-db/tests/complexity.rs`
+- **Why:** every hot query has an index chosen for it, and `crates/rv-db/tests/complexity.rs`
   verifies the actual `EXPLAIN QUERY PLAN` of each one without statistics. `ANALYZE` data
   would let production plans diverge from the plans the guard verifies, and the current
   plans are already the intended ones.
@@ -357,7 +357,7 @@ Later entries keep their numbers so existing links stay valid.
 
 - **Date recorded:** 2026-12-02.
 - **Decision:** worklist paste (copy or cut) and reorder are single `AppService` calls
-  that commit in one transaction or not at all. `mm-ui` runs them on the background
+  that commit in one transaction or not at all. `rv-ui` runs them on the background
   executor (`spawn_library_write`). When the write finishes, the UI drains the event
   queue. That consumes the write's own `LibraryChanged`, so each write issues exactly one
   reload, and a reload superseded by a newer one is discarded by revision.
@@ -371,18 +371,18 @@ Later entries keep their numbers so existing links stay valid.
     burst of edits reloaded the table several times on the GPUI thread.
 - **Consequence:** a failed paste leaves both worklists exactly as they were, rather than
   keeping partial additions in the target.
-- **Evidence:** `crates/mm-ui/src/tests/reload_contract.rs`
+- **Evidence:** `crates/rv-ui/src/tests/reload_contract.rs`
   (`worklist_writes_reload_once_and_consume_their_own_echo`,
   `reorders_of_one_worklist_never_overlap`),
-  `crates/mm-ui/src/library/tests.rs` (`failed_cut_paste_rolls_back_inserts_and_source_removals`),
-  and `crates/mm-app/src/tests/worklists.rs`.
+  `crates/rv-ui/src/library/tests.rs` (`failed_cut_paste_rolls_back_inserts_and_source_removals`),
+  and `crates/rv-app/src/tests/worklists.rs`.
 
 ## 22. Tag values are free text; writes reject only NUL
 
 - **Date recorded:** 2026-12-02.
 - **Decision:**
-  - `mm_core::validate_tag_value` has two policies.
-  - Every write path enforces `TagValuePolicy::Raw`, which only rejects NUL. `mm-media`
+  - `rv_core::validate_tag_value` has two policies.
+  - Every write path enforces `TagValuePolicy::Raw`, which only rejects NUL. `rv-media`
     checks it again in `apply_track_edits`, so UI, RPC and agent callers are all covered.
   - `TagValuePolicy::Structured` covers well-formed `DATE`/`YEAR`, track and disc
     positions, totals and `BPM`. Only the track table's typed cells use it, because they
@@ -392,14 +392,14 @@ Later entries keep their numbers so existing links stay valid.
   on write would make such files impossible to edit.
 - **Revisit only if:** a field gains a consumer that needs the structured form. Then
   normalise on read for that consumer, not on write.
-- **Evidence:** `crates/mm-core/src/tag_value.rs` tests; UI tests
+- **Evidence:** `crates/rv-core/src/tag_value.rs` tests; UI tests
   `track_common_saves_raw_numeric_and_date_strings` and
   `track_properties_saves_raw_date_with_a_time_zone`.
 
 ## 23. "Loopback" means `localhost`, `127.0.0.1` and `::1` only
 
 - **Date recorded:** 2026-12-02.
-- **Decision:** `mm_core::is_loopback_host` is the only loopback check. Provider and MCP
+- **Decision:** `rv_core::is_loopback_host` is the only loopback check. Provider and MCP
   URL validation, OAuth redirects and shell links all use it. It accepts `localhost`,
   `127.0.0.1`, `::1` and `[::1]`, ignoring ASCII case, and nothing else.
 - **Why:** there were five copies with different rules. A loopback host may use plain
@@ -408,7 +408,7 @@ Later entries keep their numbers so existing links stay valid.
   RFC 8252 names exactly `127.0.0.1` and `[::1]` for native-app OAuth redirects.
 - **Consequence:** a local server reached through another `127.x` address must use HTTPS
   or be entered as `127.0.0.1`/`localhost`.
-- **Evidence:** `crates/mm-core/src/net.rs` (`loopback_policy_table`).
+- **Evidence:** `crates/rv-core/src/net.rs` (`loopback_policy_table`).
 
 ## 24. Settings writes are ordered by a revision, not matched by key
 
@@ -430,17 +430,17 @@ Later entries keep their numbers so existing links stay valid.
     after an older read.
   - Window bounds were saved by a separate read-modify-write of the stored workspace, which
     could overwrite a pending dock change.
-- **Evidence:** `crates/mm-ui/src/tests/settings_contract.rs` and
-  `crates/mm-app/src/tests/settings.rs`.
+- **Evidence:** `crates/rv-ui/src/tests/settings_contract.rs` and
+  `crates/rv-app/src/tests/settings.rs`.
 
 ## 25. Real-time audio: a feeder thread fills a 250 ms ring; the callback never waits
 
 - **Date recorded:** 2026-12-02.
 - **Decision:**
-  - The device callback (`RtOutput::render`, `crates/mm-audio/src/player/render.rs`) only
+  - The device callback (`RtOutput::render`, `crates/rv-audio/src/player/render.rs`) only
     pops samples from lock-free `rtrb` rings. It runs ReplayGain, EQ, peak limiting, the RMS
     meter and volume on a fixed-size block.
-  - Each voice has an `mm-audio-feed` thread (`player/feed.rs`). It decodes, converts to the
+  - Each voice has an `rv-audio-feed` thread (`player/feed.rs`). It decodes, converts to the
     device format, and keeps the voice's ring full. The ring holds **250 ms**
     (`RING_SECONDS`) and is refilled every 31 ms while playing. The output thread prefills a
     native track's ring before the voice starts; a seek prepares a complete new ring the same
@@ -471,7 +471,7 @@ Later entries keep their numbers so existing links stay valid.
     engine wakes the feeder on `set_eq_bands` and on resume.
 - **Revisit only if:** measured underruns on real hardware with a slow source show 250 ms
   is too short, or a lower-latency EQ/meter path needs a smaller DSP block.
-- **Evidence:** `crates/mm-audio/src/player/tests/realtime.rs`: zero (de)allocations through
+- **Evidence:** `crates/rv-audio/src/player/tests/realtime.rs`: zero (de)allocations through
   playback, EQ changes, seeks, voice switches and underruns; no lock held by another thread
   blocks the render; underrun silence and counting; no stale samples after a seek; the
   end-versus-seek generation handshake. On 2026-12-02 a `Vec` allocation added to the
@@ -482,7 +482,7 @@ Later entries keep their numbers so existing links stay valid.
 - **Date recorded:** 2026-12-02.
 - **Decision:**
   - `scan_library_root` / `import_library_paths` stream rows over a bounded channel to one
-    writer (`crates/mm-media/src/scan_writer.rs`). The writer commits each batch of
+    writer (`crates/rv-media/src/scan_writer.rs`). The writer commits each batch of
     `batch_size` rows (default 500), together with its worklist membership, in one
     transaction on the blocking pool (`LibraryRepository::upsert_tracks_into_worklist`), and
     commits a partial batch that has waited one second.
@@ -500,7 +500,7 @@ Later entries keep their numbers so existing links stay valid.
   next scan completes it (unchanged files are skipped).
 - **Revisit only if:** a caller needs scans to be atomic; then stage into a temporary table
   and swap, rather than buffering rows in memory.
-- **Evidence:** `crates/mm-media/src/tests/scan_stream.rs`
+- **Evidence:** `crates/rv-media/src/tests/scan_stream.rs`
   (`a_ten_thousand_file_scan_buffers_at_most_two_batches`,
   `a_failed_scan_keeps_its_committed_batches_and_drops_the_partial_one`,
   `a_cancelled_scan_commits_every_row_it_read`).
@@ -526,48 +526,48 @@ Later entries keep their numbers so existing links stay valid.
 - **Consequence:** a caller that mutates messages before `unchanged_prefix` without passing
   a smaller prefix would leave those rows stale; the agent passes `0` whenever a repair
   rewrote history, and the prompt index otherwise.
-- **Evidence:** `crates/mm-ai/tests/chat_persistence_complexity.rs` (equal statements and
+- **Evidence:** `crates/rv-ai/tests/chat_persistence_complexity.rs` (equal statements and
   VM-step counts at 100 and 2,000 messages for an appended turn and a rewritten tail).
 
 ## 28. SQL lives with the crate that owns the table
 
 - **Date recorded:** 2026-12-02.
 - **Decision:**
-  - `mm-db` owns the connection, the migrations (every table's DDL) and the library and
+  - `rv-db` owns the connection, the migrations (every table's DDL) and the library and
     settings tables: `tracks`, `tracks_fts`, `worklists`, `worklist_tracks`, `library_roots`
     and `settings`. It is the only crate that issues SQL against them.
   - An engine crate issues SQL only against tables of its own domain, through
-    `LibraryDatabase::with_read` / `with_transaction` (or `with_conn`): `mm-ai` —
-    `conversations`, `messages`, `providers`, `mcp_servers`; `mm-media` — the edit journal
-    `edit_batches` / `edit_items`. `mm-secrets` owns `encrypted_secrets`; as a tier-1 crate
-    it cannot depend on `mm-db` and keeps its own SQL on the shared connection.
-    `rig-sqlite-compat` keeps its `rig_*` tables. `mm-app` and `mm-ui` issue no SQL.
+    `LibraryDatabase::with_read` / `with_transaction` (or `with_conn`): `rv-ai` —
+    `conversations`, `messages`, `providers`, `mcp_servers`; `rv-media` — the edit journal
+    `edit_batches` / `edit_items`. `rv-secrets` owns `encrypted_secrets`; as a tier-1 crate
+    it cannot depend on `rv-db` and keeps its own SQL on the shared connection.
+    `rig-sqlite-compat` keeps its `rig_*` tables. `rv-app` and `rv-ui` issue no SQL.
   - When another crate needs an owned row inside its own transaction it calls the owner's
-    function with that transaction's connection: `mm_db::shared_rows` (agent metadata and
+    function with that transaction's connection: `rv_db::shared_rows` (agent metadata and
     compaction checkpoints stored as `settings` rows, worklist existence),
-    `mm_secrets::delete_namespace_on`. When an owner's operation must touch a caller's
+    `rv_secrets::delete_namespace_on`. When an owner's operation must touch a caller's
     table, the owner takes a callback: `LibraryRepository::respell_stored_paths(…, on_merge)`
-    lets `mm-media` repoint `edit_items` when two spellings of a track merge.
-  - Moved on this date: `mm-app`'s settings UPSERT (`SettingsService::set_raw_json`) and its
-    selection summarizer (`mm-db/src/selection_summary.rs`, now behind
-    `LibraryRepository::summarize_selection`); `mm-media`'s worklist membership checks
+    lets `rv-media` repoint `edit_items` when two spellings of a track merge.
+  - Moved on this date: `rv-app`'s settings UPSERT (`SettingsService::set_raw_json`) and its
+    selection summarizer (`rv-db/src/selection_summary.rs`, now behind
+    `LibraryRepository::summarize_selection`); `rv-media`'s worklist membership checks
     (`first_non_member`, `worklist_member_set`), scan snapshot reads
     (`for_each_track_path` / `_stamp` / `_scan_state`) and Windows path respelling
-    (`scan_state.rs`); `mm-ai`'s `settings` and `worklists` reads and writes
+    (`scan_state.rs`); `rv-ai`'s `settings` and `worklists` reads and writes
     (`shared_rows`) and its `encrypted_secrets` delete.
-  - `rusqlite` is a normal dependency of `mm-db`, `mm-secrets` and `rig-sqlite-compat` only.
-    `mm-db` re-exports `Connection` and `OptionalExtension` for engine crates' own-table SQL;
-    `mm-app`, `mm-ai` and `mm-media` keep `rusqlite` as a dev-dependency for test fixtures and
+  - `rusqlite` is a normal dependency of `rv-db`, `rv-secrets` and `rig-sqlite-compat` only.
+    `rv-db` re-exports `Connection` and `OptionalExtension` for engine crates' own-table SQL;
+    `rv-app`, `rv-ai` and `rv-media` keep `rusqlite` as a dev-dependency for test fixtures and
     the complexity meters.
 - **Why:** library SQL was spread over four crates. Index, `prepare_cached` and complexity
-  guarantees (#15, #20) could only be checked in `mm-db`, and a schema change had to be
-  chased through `mm-app`, `mm-media` and `mm-ai`.
+  guarantees (#15, #20) could only be checked in `rv-db`, and a schema change had to be
+  chased through `rv-app`, `rv-media` and `rv-ai`.
 - **Revisit only if:** a crate needs a cross-table query that cannot be expressed as an
   owner function plus a callback without an N+1 pattern; then add the query to the owner.
-- **Evidence:** `crates/mm-db/src/shared_rows.rs` and `selection_summary.rs` tests
+- **Evidence:** `crates/rv-db/src/shared_rows.rs` and `selection_summary.rs` tests
   (`selection_summary_matches_the_chunked_reference_across_edge_cases`), the unchanged
-  `crates/mm-db/tests/complexity.rs`, `crates/mm-app/src/tests/complexity.rs` and
-  `crates/mm-ai/tests/chat_persistence_complexity.rs`, and `cue_scan.rs`'s Windows
+  `crates/rv-db/tests/complexity.rs`, `crates/rv-app/src/tests/complexity.rs` and
+  `crates/rv-ai/tests/chat_persistence_complexity.rs`, and `cue_scan.rs`'s Windows
   respelling tests.
 
 ## 29. UI edits store no prose; history is localized when shown
@@ -578,7 +578,7 @@ Later entries keep their numbers so existing links stay valid.
     `edit_batches.summary`. The batch is described by its source, its items and the title
     each item recorded: `EditBatchDiffItem.title` (wire `title`, optional) is the edited
     track's `TITLE` after the edit, or before it when the edit cleared it.
-  - Readers localize at display time (`mm-ui` `ai::write_receipt::localized_batch_summary`):
+  - Readers localize at display time (`rv-ui` `ai::write_receipt::localized_batch_summary`):
     a single-track UI edit reads "Edit {title}" (`inspector.edit.summary`, the file name when
     there is no title), a UI batch its kind and track count. Rows written before this keep
     their stored text.
@@ -588,9 +588,9 @@ Later entries keep their numbers so existing links stay valid.
   mixed-language after a locale switch.
 - **Consequence:** an empty UI summary is not a bug; anything that reads `edit_batches`
   directly must localize from `source` and the items.
-- **Evidence:** `ui_edits_store_no_prose_and_the_diff_names_the_edited_title` (mm-media),
+- **Evidence:** `ui_edits_store_no_prose_and_the_diff_names_the_edited_title` (rv-media),
   `ui_history_rows_localize_at_display_and_legacy_rows_keep_their_text` and
-  `track_properties_save_keeps_title_and_localizes_switcher` (mm-ui).
+  `track_properties_save_keeps_title_and_localizes_switcher` (rv-ui).
 
 ## 30. `AppService` exposes narrow methods; engine handles are test-only
 
@@ -598,7 +598,7 @@ Later entries keep their numbers so existing links stay valid.
 - **Decision:**
   - `AppService::{db, repo, settings_service, secrets, logger, cover_cache, playback_cache,
     providers, skills, persistence, mcp, agent, quit_guard, audio_player}` are `pub(crate)`.
-    They are `pub` only with `mm-app`'s `test-support` feature, which `mm-ui`'s
+    They are `pub` only with `rv-app`'s `test-support` feature, which `rv-ui`'s
     dev-dependency and `test-support` feature enable for tests, the rendering harness and
     the playground's fixture seeding.
   - The UI uses narrow methods instead: `transport()` (a `PlayerTransport` with queue, load,
@@ -607,31 +607,31 @@ Later entries keep their numbers so existing links stay valid.
     `cover_cache_status` and `cover_cache_clear`. Each blocking method comes as an `async`
     form on the blocking pool plus a `_blocking` form, like the worklist APIs.
   - `shell_hooks()` stays public: it is the desktop shell boundary, not an engine.
-- **Why:** `mm-ui` reached through `AppService` into the database, chat persistence and audio
+- **Why:** `rv-ui` reached through `AppService` into the database, chat persistence and audio
   engine, so any engine refactor broke the UI and nothing stopped UI code from writing SQL.
-- **Consequence:** `mm-app`'s former `tests/perf_benchmarks.rs` now runs as a unit-test module
+- **Consequence:** `rv-app`'s former `tests/perf_benchmarks.rs` now runs as a unit-test module
   (`src/tests/perf_benchmarks.rs`): an integration test could reach the handles only through a
   self dev-dependency, which Rule 1 rejects as a cycle.
 - **Enforcement:** a workspace `--all-targets` or test build unifies `test-support` into the
   UI's own build, so the compiler alone does not keep production UI off the handles. Rule 7
   (`xtask/src/rules/process.rs`) rejects `.db()`, `.repo()`, `.persistence()`,
-  `.audio_player()` and the other handle calls in production `mm-ui` sources.
-- **Evidence:** `cargo check -p mm-ui` (no `test-support`) compiles the UI without the
-  handles; `crates/mm-app/src/tests/narrow_api.rs`;
+  `.audio_player()` and the other handle calls in production `rv-ui` sources.
+- **Evidence:** `cargo check -p rv-ui` (no `test-support`) compiles the UI without the
+  handles; `crates/rv-app/src/tests/narrow_api.rs`;
   `engine_handle_calls_are_forbidden_in_production_ui_only` (xtask).
 
-## 31. Batch-rule bounds belong to `mm-media`; the RPC layer adds wire bounds only
+## 31. Batch-rule bounds belong to `rv-media`; the RPC layer adds wire bounds only
 
 - **Date recorded:** 2026-12-02.
-- **Decision:** `mm_media::validate_batch_rules` (auto-number `start >= 1` and padding
+- **Decision:** `rv_media::validate_batch_rules` (auto-number `start >= 1` and padding
   `0..=12`, non-empty field lists for find/replace and text cleanup) is the one validator,
   returning `BatchRuleError`. Preview and apply run it, so the UI, RPC and any future caller
-  get the same checks. `mm-app` maps each variant to its existing RPC message and adds only the
+  get the same checks. `rv-app` maps each variant to its existing RPC message and adds only the
   JSON-safe-integer bound on `start` that every RPC integer has.
 - **Consequence:** a find/replace or text-cleanup rule with no fields is now rejected by
   preview and apply, not only by the RPC parser; the batch-edit panel already refused it.
-- **Evidence:** `batch_rule_validator_checks_auto_number_and_field_lists` (mm-media) and the
-  unchanged RPC error tests in `crates/mm-app/src/tests/errors.rs`.
+- **Evidence:** `batch_rule_validator_checks_auto_number_and_field_lists` (rv-media) and the
+  unchanged RPC error tests in `crates/rv-app/src/tests/errors.rs`.
 
 ## 32. Lints are defined once and only ever tightened
 
@@ -649,13 +649,13 @@ Later entries keep their numbers so existing links stay valid.
   - `clippy::pedantic` as a group: 2,381 sites across 69 lints, mostly
     `must_use_candidate` (438) and `missing_errors_doc` (370). Enabling it would mostly add
     suppressions. Individual pedantic lints may be adopted one at a time.
-  - `clippy::indexing_slicing`: 635 sites, 162 in `mm-audio`'s real-time DSP and ring code,
+  - `clippy::indexing_slicing`: 635 sites, 162 in `rv-audio`'s real-time DSP and ring code,
     where `get()` adds a branch per sample on the hot path (decision #25).
   - `clippy::as_conversions`: 370 sites, mostly float↔integer casts in audio and layout that
     have no `From`/`TryFrom` equivalent.
   - `clippy::expect_used`: 188 sites; `expect` with a reason is the accepted way to state an
     invariant once `unwrap` is denied.
-  - A workspace-level `unsafe_code = "forbid"`: `mm-taglib` inherits the workspace lints and
+  - A workspace-level `unsafe_code = "forbid"`: `rv-taglib` inherits the workspace lints and
     cannot lift a `forbid`; decision #8's crate-root `#![forbid(unsafe_code)]` plus Rule 2
     already enforce the same boundary.
 - **Gates:** the `pre-commit` hook runs `guardrails.sh` (Rules 1–9, rustfmt, actionlint); the
@@ -672,16 +672,16 @@ Later entries keep their numbers so existing links stay valid.
 ## 33. Dock tools are compiled-in workspace plugin crates
 
 - **Date recorded:** 2026-12-03.
-- **Decision:** Dock tools are plugins: each implements `mm_plugin_api::Plugin`, registers a contribution
+- **Decision:** Dock tools are plugins: each implements `rv_plugin_api::Plugin`, registers a contribution
   manifest (panel, row-menu items, commands, settings pages) and is listed in `builtin_plugins()`.
   Plugins are compiled in; there is no runtime, external or third-party plugin loading and no plugin
   on/off switch. Each dock zone is a split tree of tab groups.
 - **Why:** New tools must not edit the shell. External loading was researched and rejected: a sandboxed
   WASM guest cannot draw GPUI, so it would need a second, declarative UI vocabulary (Zed, Zellij,
-  Raycast); native dynamic libraries need `unsafe` outside `mm-taglib` (decision #8) and Rust has no
+  Raycast); native dynamic libraries need `unsafe` outside `rv-taglib` (decision #8) and Rust has no
   stable ABI; MCP Apps render HTML in an iframe, which GPUI cannot host.
 - **Revisit only if:** the product needs third-party plugins.
-- **Evidence:** `crates/plugins/`, `crates/mm-plugin-api/`, `crates/mm-ui/src/plugins/`,
+- **Evidence:** `crates/plugins/`, `crates/rv-plugin-api/`, `crates/rv-ui/src/plugins/`,
   `docs/superpowers/specs/2026-12-03-builtin-plugins-design.md`.
 
 ## AI contribution policy

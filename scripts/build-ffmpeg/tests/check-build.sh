@@ -41,7 +41,7 @@ skip() { printf 'skip  %s\n' "$*"; }
   exit 2
 }
 
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/mm-check-build.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/rv-check-build.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 # One dump: piping strings into grep -q under pipefail can abort the producer
 # with SIGPIPE and turn a match into a spurious failure.

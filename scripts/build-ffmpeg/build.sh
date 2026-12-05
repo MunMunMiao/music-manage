@@ -403,7 +403,7 @@ strip_binary() {
 
 # Private dir inside out/ so publish is a same-filesystem rename. A failure
 # returns before any official file is replaced.
-STAGE=$(mktemp -d "$OUT_DIR/mm-ffmpeg-stage.XXXXXX")
+STAGE=$(mktemp -d "$OUT_DIR/rv-ffmpeg-stage.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 cp "$FFMPEG_BUILD_DIR/ffmpeg" "$STAGE/ffmpeg-$TRIPLE"
 cp "$FFMPEG_BUILD_DIR/ffprobe" "$STAGE/ffprobe-$TRIPLE"
@@ -429,7 +429,7 @@ else
 fi
 
 {
-  printf 'Music Manage ffmpeg sidecar build information\n'
+  printf 'Reelvox ffmpeg sidecar build information\n'
   printf '\n'
   printf 'Built (UTC): %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   printf 'Host: %s (%s)\n' "$(uname -s)" "$(uname -m)"

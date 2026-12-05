@@ -241,7 +241,7 @@ LICENSE_LINE=$("$OUT_DIR/ffmpeg-$TRIPLE.exe" -L 2>/dev/null | tr '\n' ' ' |
   sed 's/.*\(version 2.1 of the License[^.]*\).*/\1/')
 
 {
-  printf 'Music Manage ffmpeg sidecar build information\n\n'
+  printf 'Reelvox ffmpeg sidecar build information\n\n'
   printf 'Built (UTC): %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   printf 'Target triple: %s\n' "$TRIPLE"
   printf 'Toolchain: MSVC (x64) via MSYS2\n'

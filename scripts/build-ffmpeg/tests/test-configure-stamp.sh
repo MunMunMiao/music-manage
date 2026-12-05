@@ -42,7 +42,7 @@ pass() { printf 'ok    %s\n' "$*"; }
 [ -f "$BUILD_SRC" ] || { printf 'error: missing %s\n' "$BUILD_SRC" >&2; exit 2; }
 [ -f "$VERSIONS_SRC" ] || { printf 'error: missing %s\n' "$VERSIONS_SRC" >&2; exit 2; }
 
-TREE=$(mktemp -d "${TMPDIR:-/tmp}/mm-configure-stamp.XXXXXX")
+TREE=$(mktemp -d "${TMPDIR:-/tmp}/rv-configure-stamp.XXXXXX")
 trap 'rm -rf "$TREE"' EXIT
 
 FAKE_BIN="$TREE/fake-bin"

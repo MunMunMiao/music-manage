@@ -59,8 +59,8 @@ jobs:
           command -v cmake >/dev/null 2>&1 || brew install cmake
           command -v ninja >/dev/null 2>&1 || brew install ninja
           command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
-          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
-          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+          echo "RV_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "RV_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
 
       - name: Install native build dependencies and FFmpeg (Linux)
         if: runner.os == 'Linux'
@@ -75,8 +75,8 @@ jobs:
           choco install -y cmake ninja ffmpeg
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
-          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
-          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+          "RV_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "RV_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
 
       - name: Check Rust toolchain
         run: rustc --version && cargo --version
@@ -84,7 +84,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          shared-key: reelvox-${{ runner.os }}-${{ runner.arch }}
           cache-bin: false
           cache-workspace-crates: false
 

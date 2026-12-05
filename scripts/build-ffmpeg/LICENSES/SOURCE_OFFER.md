@@ -1,6 +1,6 @@
 # Audio sidecars: source and build information
 
-Music Manage ships `ffmpeg` and `ffprobe` as separate executables. Its audio-only FFmpeg configuration disables FFmpeg's optional GPL and version-3 components. The bundled `LGPL-2.1.txt` is FFmpeg's `COPYING.LGPLv2.1`; FFmpeg's own license notice permits LGPL 2.1 or later. The executables also link LAME and Opus. Read `LAME-NOTICE.md` (including the mpglib licensing caveat) and `libopus-NOTICE.md` for those components. The application's CC0 dedication does not cover any of them.
+Reelvox ships `ffmpeg` and `ffprobe` as separate executables. Its audio-only FFmpeg configuration disables FFmpeg's optional GPL and version-3 components. The bundled `LGPL-2.1.txt` is FFmpeg's `COPYING.LGPLv2.1`; FFmpeg's own license notice permits LGPL 2.1 or later. The executables also link LAME and Opus. Read `LAME-NOTICE.md` (including the mpglib licensing caveat) and `libopus-NOTICE.md` for those components. The application's CC0 dedication does not cover any of them.
 
 ## Matching upstream source
 

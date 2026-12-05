@@ -42,7 +42,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          shared-key: reelvox-${{ runner.os }}-${{ runner.arch }}
           cache-bin: false
           cache-workspace-crates: false
           save-if: false
@@ -81,11 +81,11 @@ jobs:
       - name: Check for unused dependencies
         run: cargo machete
 
-      - name: Clippy (mm-ui gpui-fast + test-support)
-        run: cargo clippy -p mm-ui --all-targets --features test-support -- ${{ env.CLIPPY_FLAGS }}
+      - name: Clippy (rv-ui gpui-fast + test-support)
+        run: cargo clippy -p rv-ui --all-targets --features test-support -- ${{ env.CLIPPY_FLAGS }}
 
-      - name: Clippy (mm-ui gpui-pre devtools + test-support)
-        run: cargo clippy -p mm-ui --all-targets --no-default-features --features devtools,test-support -- ${{ env.CLIPPY_FLAGS }}
+      - name: Clippy (rv-ui gpui-pre devtools + test-support)
+        run: cargo clippy -p rv-ui --all-targets --no-default-features --features devtools,test-support -- ${{ env.CLIPPY_FLAGS }}
 
       - name: Rustdoc
         env:
@@ -137,8 +137,8 @@ jobs:
           command -v cmake >/dev/null 2>&1 || brew install cmake
           command -v ninja >/dev/null 2>&1 || brew install ninja
           command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
-          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
-          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+          echo "RV_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "RV_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
 
       - name: Install native build dependencies and FFmpeg (Linux)
         if: runner.os == 'Linux'
@@ -151,8 +151,8 @@ jobs:
           choco install -y cmake ninja ffmpeg
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
-          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
-          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+          "RV_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "RV_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
 
       - name: Ensure Rust components
         run: rustup component add clippy rustfmt && rustc --version && cargo --version
@@ -160,7 +160,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          shared-key: reelvox-${{ runner.os }}-${{ runner.arch }}
           cache-bin: false
           cache-workspace-crates: false
           cache-on-failure: true
@@ -222,8 +222,8 @@ jobs:
           command -v cmake >/dev/null 2>&1 || brew install cmake
           command -v ninja >/dev/null 2>&1 || brew install ninja
           command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
-          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
-          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+          echo "RV_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "RV_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
 
       - name: Install native build dependencies and FFmpeg (Linux)
         if: runner.os == 'Linux'
@@ -236,8 +236,8 @@ jobs:
           choco install -y cmake ninja ffmpeg
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
-          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
-          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+          "RV_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "RV_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
 
       - name: Check Rust toolchain
         run: rustc --version && cargo --version
@@ -245,7 +245,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          shared-key: reelvox-${{ runner.os }}-${{ runner.arch }}
           cache-bin: false
           cache-workspace-crates: false
           cache-on-failure: true
@@ -269,14 +269,14 @@ jobs:
         run: cargo nextest run --locked --workspace --profile ci -E 'not binary(=rendering)'
 
       - name: Test plugin UI (nextest)
-        run: cargo nextest run --locked -p mm-ui --features test-support --profile ci -E 'binary(=plugins)'
+        run: cargo nextest run --locked -p rv-ui --features test-support --profile ci -E 'binary(=plugins)'
 
       - name: Doctests
         run: cargo test --locked --doc --workspace
 
       - name: Offscreen GPU rendering pixel probes (macOS & Linux)
-        if: runner.os != 'Windows' && hashFiles('crates/mm-ui/tests/rendering.rs') != ''
-        run: cargo test --locked -p mm-ui --features test-support --test rendering
+        if: runner.os != 'Windows' && hashFiles('crates/rv-ui/tests/rendering.rs') != ''
+        run: cargo test --locked -p rv-ui --features test-support --test rendering
 
       - name: Build must not dirty the tree (macOS & Linux)
         if: runner.os != 'Windows'
@@ -304,7 +304,7 @@ jobs:
         id: msrv
         run: |
           cargo metadata --no-deps --format-version 1 |
-            jq -er '.packages[] | select(.name == "mm-core") | .rust_version | select(. != null) | "version=\(.)"' >> "$GITHUB_OUTPUT"
+            jq -er '.packages[] | select(.name == "rv-core") | .rust_version | select(. != null) | "version=\(.)"' >> "$GITHUB_OUTPUT"
 
       - name: Install MSRV toolchain
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1.0.0
@@ -357,8 +357,8 @@ jobs:
           command -v cmake >/dev/null 2>&1 || brew install cmake
           command -v ninja >/dev/null 2>&1 || brew install ninja
           command -v ffmpeg >/dev/null 2>&1 || brew install ffmpeg
-          echo "MM_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
-          echo "MM_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
+          echo "RV_FFMPEG_PATH=$(command -v ffmpeg)" >> "$GITHUB_ENV"
+          echo "RV_FFPROBE_PATH=$(command -v ffprobe)" >> "$GITHUB_ENV"
 
       - name: Install native build dependencies and FFmpeg (Linux)
         if: runner.os == 'Linux'
@@ -371,8 +371,8 @@ jobs:
           choco install -y cmake ninja ffmpeg
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "C:\ProgramData\chocolatey\bin" >> $env:GITHUB_PATH
-          "MM_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
-          "MM_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
+          "RV_FFMPEG_PATH=C:\ProgramData\chocolatey\bin\ffmpeg.exe" >> $env:GITHUB_ENV
+          "RV_FFPROBE_PATH=C:\ProgramData\chocolatey\bin\ffprobe.exe" >> $env:GITHUB_ENV
 
       - name: Check Rust toolchain
         run: rustc --version && cargo --version
@@ -380,7 +380,7 @@ jobs:
       - name: Cache Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}
+          shared-key: reelvox-${{ runner.os }}-${{ runner.arch }}
           cache-bin: false
           cache-workspace-crates: false
           save-if: false

@@ -18,7 +18,7 @@ FAILED=0
 fail() { FAILED=$((FAILED + 1)); printf 'FAIL  %s\n' "$*" >&2; }
 pass() { printf 'ok    %s\n' "$*"; }
 
-TREE=$(mktemp -d "${TMPDIR:-/tmp}/mm-build-scripts.XXXXXX")
+TREE=$(mktemp -d "${TMPDIR:-/tmp}/rv-build-scripts.XXXXXX")
 trap 'rm -rf "$TREE"' EXIT
 
 for script in "$BUILD" "$WINDOWS" "$VERIFY"; do

@@ -2,7 +2,7 @@
 
 本文件说明 `.github/workflows/` 下的四个纯 Rust GPUI 桌面工作区 GitHub Actions 工作流（`ci.yml`、`cache-warm.yml`、`ffmpeg.yml`、`bundle.yml`）、仓库级反漂移门禁 `scripts/guardrails.sh`、可选签名密钥，以及在本地 macOS 上复现 CI 检查的完整命令。
 
-> **架构基线说明**：当前工作区已完全迁移为纯 Rust（edition 2024）+ `gpui-kit` 0.11.0 桌面应用（`music-manage` 二进制位于 `crates/mm-ui`）。仓库中不再存在 `src-tauri`、Node/npm、Vite、Paraglide 或 `mm-api`；多语言目录由 `crates/mm-i18n/build.rs` 在编译期直接合并 `messages/parts/<area>.<locale>.json` 到 `$OUT_DIR`。工程规范详见根目录 [AGENTS.md](../AGENTS.md)。
+> **架构基线说明**：当前工作区已完全迁移为纯 Rust（edition 2024）+ `gpui-kit` 0.11.0 桌面应用（`reelvox` 二进制位于 `crates/rv-ui`）。仓库中不再存在 `src-tauri`、Node/npm、Vite、Paraglide 或 `rv-api`；多语言目录由 `crates/rv-i18n/build.rs` 在编译期直接合并 `messages/parts/<area>.<locale>.json` 到 `$OUT_DIR`。工程规范详见根目录 [AGENTS.md](../AGENTS.md)。
 
 这些工作流均只使用 GitHub Actions，权限最小化为只读仓库（`permissions: contents: read`），不自动创建 GitHub Release，也不自动对外发布安装包。
 
@@ -16,17 +16,17 @@
 
 | Job | Runner | `needs` | 检查内容 |
 | :--- | :--- | :--- | :--- |
-| `checks` | `ubuntu-latest` | 无 | `bash scripts/guardrails.sh --selftest`、`bash scripts/guardrails.sh`（快速门禁已包含 `cargo fmt --check` 与 `actionlint`）、`cargo deny check`、`cargo machete`、两种 `mm-ui` feature 组合的严格 Clippy、rustdoc 与两个 FFmpeg 构建脚本检查 |
+| `checks` | `ubuntu-latest` | 无 | `bash scripts/guardrails.sh --selftest`、`bash scripts/guardrails.sh`（快速门禁已包含 `cargo fmt --check` 与 `actionlint`）、`cargo deny check`、`cargo machete`、两种 `rv-ui` feature 组合的严格 Clippy、rustdoc 与两个 FFmpeg 构建脚本检查 |
 | `lint` | `macos-latest`、`ubuntu-latest`、`windows-latest` | `checks` | `cargo clippy --workspace --all-targets` 与 `cargo clippy --workspace --lib --bins`，只传 `-D warnings` |
 | `test` | `macos-latest`、`ubuntu-latest`、`windows-latest` | `checks` | nextest、doctests、macOS/Linux 离屏 GPU 测试，以及构建后的 clean-tree 断言 |
-| `msrv` | `ubuntu-latest` | 无 | 从 `mm-core` 的 Cargo metadata 读取继承的工作区 `rust-version`，安装对应工具链，执行 `cargo check --workspace --locked`，覆盖整个工作区 |
+| `msrv` | `ubuntu-latest` | 无 | 从 `rv-core` 的 Cargo metadata 读取继承的工作区 `rust-version`，安装对应工具链，执行 `cargo check --workspace --locked`，覆盖整个工作区 |
 | `release-build` | `macos-latest`、`ubuntu-latest`、`windows-latest` | `checks` | 仅 `github.ref == 'refs/heads/main'` 时执行 `cargo build --release --locked`；PR 和 `master` 推送不构建 release |
 
 `checks` 中两种 feature 组合只在 Ubuntu 检查，不在三平台矩阵重复执行：
 
 ```bash
-cargo clippy -p mm-ui --all-targets --features test-support -- $CLIPPY_FLAGS
-cargo clippy -p mm-ui --all-targets --no-default-features --features devtools,test-support -- $CLIPPY_FLAGS
+cargo clippy -p rv-ui --all-targets --features test-support -- $CLIPPY_FLAGS
+cargo clippy -p rv-ui --all-targets --no-default-features --features devtools,test-support -- $CLIPPY_FLAGS
 ```
 
 所有 Clippy 步骤共用 `CLIPPY_FLAGS`，其值只有 `-D warnings`：lint 只在根 `Cargo.toml` 的 `[workspace.lints]` 与 `clippy.toml` 中定义一次（决策 #32），`scripts/guardrails.sh` 传同一个参数。`-D warnings` 把其中 warn 级的 lint（如 `unreachable_pub`、`missing_debug_implementations`、`clippy::allow_attributes`）变为错误，含义见 AGENTS.md §5。工具版本固定：`cargo-deny@0.22.2`、`cargo-machete@0.10.1`、`cargo-nextest@0.9.152`，actionlint `1.7.12` 按版本与 SHA-256 校验下载。`checks` 还运行 `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace`、`bash scripts/build-ffmpeg/tests/test-build-scripts.sh` 和 `bash scripts/build-ffmpeg/tests/test-configure-stamp.sh`。
@@ -38,13 +38,13 @@ cargo nextest run --locked --workspace --profile ci -E 'not binary(=rendering)'
 cargo test --locked --doc --workspace
 ```
 
-这些 CI 命令均继承工作流环境 `CARGO_PROFILE_DEV_DEBUG=0`、`CARGO_PROFILE_TEST_DEBUG=0`、`CARGO_INCREMENTAL=0`。nextest 使用 `.config/nextest.toml` 的 CI profile：启动 FFmpeg/FFprobe 或真实音频设备的测试按二进制和模块路径归入串行的 `media-tools` 分组（mm-ui 的 dock-tool 测试按名称模式选择，由 `nextest_media_tools_filter_covers_every_ffmpeg_dock_tool_test` 守护），其余测试完全并行。独立 rendering harness 不交给 nextest：profile 的 `default-filter = 'not binary(=rendering)'` 与命令行过滤取交集。
+这些 CI 命令均继承工作流环境 `CARGO_PROFILE_DEV_DEBUG=0`、`CARGO_PROFILE_TEST_DEBUG=0`、`CARGO_INCREMENTAL=0`。nextest 使用 `.config/nextest.toml` 的 CI profile：启动 FFmpeg/FFprobe 或真实音频设备的测试按二进制和模块路径归入串行的 `media-tools` 分组（rv-ui 的 dock-tool 测试按名称模式选择，由 `nextest_media_tools_filter_covers_every_ffmpeg_dock_tool_test` 守护），其余测试完全并行。独立 rendering harness 不交给 nextest：profile 的 `default-filter = 'not binary(=rendering)'` 与命令行过滤取交集。
 
 关键设计细节：
 
 - **快速反漂移门禁**：首次编译小型 `xtask` runner，热运行通常不足 5 秒。覆盖 crate DAG/GPUI 隔离、unsafe 边界、焦点绑定顺序与模块行数棘轮、10 语言 × 9 领域 i18n 一致性、组件边界、工具链/MSRV 一致性、进程启动边界、公共契约边界八条规则，并拒绝提交合并后的 message catalogs。`--selftest` 运行 Rust 与 shell 变异自测。
-- **原生构建环境**：递归检出 TagLib/utfcpp；macOS 安装 CMake、Ninja、FFmpeg；Linux 安装 CMake、Ninja、pkg-config、FFmpeg、ALSA/字体/X11/Wayland 开发库及 Vulkan/lavapipe，并保留 `fonts-noto-core` 和 `fonts-noto-cjk`；Windows 使用 x64 MSVC 与 Chocolatey 的 CMake、Ninja、FFmpeg。各平台设置 `MM_FFMPEG_PATH` 和 `MM_FFPROBE_PATH`。
-- **离屏 GPU 像素探针**：`test` 在 macOS（Metal）和 Linux（WGPU/lavapipe）上、`crates/mm-ui/tests/rendering.rs` 存在时执行 `cargo test --locked -p mm-ui --features test-support --test rendering`。Windows 缺少当前 GPUI 的无头渲染器，跳过此步。
+- **原生构建环境**：递归检出 TagLib/utfcpp；macOS 安装 CMake、Ninja、FFmpeg；Linux 安装 CMake、Ninja、pkg-config、FFmpeg、ALSA/字体/X11/Wayland 开发库及 Vulkan/lavapipe，并保留 `fonts-noto-core` 和 `fonts-noto-cjk`；Windows 使用 x64 MSVC 与 Chocolatey 的 CMake、Ninja、FFmpeg。各平台设置 `RV_FFMPEG_PATH` 和 `RV_FFPROBE_PATH`。
+- **离屏 GPU 像素探针**：`test` 在 macOS（Metal）和 Linux（WGPU/lavapipe）上、`crates/rv-ui/tests/rendering.rs` 存在时执行 `cargo test --locked -p rv-ui --features test-support --test rendering`。Windows 缺少当前 GPUI 的无头渲染器，跳过此步。
 - **clean-tree 断言**：保留在 `test`，全部测试完成后通过 `git status --porcelain` 检查构建是否污染仓库。Windows 继续归一化 `scripts` 下 `.sh`/`.env` 的行尾；`.gitattributes` 本身也固定这些文件为 LF。
 
 ### 2. `cache-warm.yml` 与缓存策略
@@ -61,7 +61,7 @@ cargo build --locked -p xtask
 
 预热也设置上述三个 Cargo 体积控制环境变量。缓存分为三层：
 
-- **Rust 依赖缓存**：`Swatinem/rust-cache` 在 `checks`、`lint`、`test`、`release-build` 和预热中共用 `shared-key: music-manage-${{ runner.os }}-${{ runner.arch }}`，让独立预热能供 CI 恢复；action 继续按 Rust 工具链、Cargo 配置及锁文件区分缓存。所有步骤设置 `cache-bin: false`，不缓存 `~/.cargo/bin`；`cache-workspace-crates: false`，工作区自身的产物不保留。`checks`/`release-build` 只恢复（`save-if: false`），`lint`/`test` 与预热采用默认保存。`lint`/`test` 同时设置 job 级 `CACHE_ON_FAILURE: 'true'` 和输入 `cache-on-failure: true`：固定版本 action 会根据该输入重写环境变量，二者一致才能使失败后的保存生效。已有精确键命中时 action 不重写缓存。实现依据：[固定版本 rust-cache](https://github.com/Swatinem/rust-cache/tree/d1527c8f67ef9af357290475d4af4b0fab8f12e0)。
+- **Rust 依赖缓存**：`Swatinem/rust-cache` 在 `checks`、`lint`、`test`、`release-build` 和预热中共用 `shared-key: reelvox-${{ runner.os }}-${{ runner.arch }}`，让独立预热能供 CI 恢复；action 继续按 Rust 工具链、Cargo 配置及锁文件区分缓存。所有步骤设置 `cache-bin: false`，不缓存 `~/.cargo/bin`；`cache-workspace-crates: false`，工作区自身的产物不保留。`checks`/`release-build` 只恢复（`save-if: false`），`lint`/`test` 与预热采用默认保存。`lint`/`test` 同时设置 job 级 `CACHE_ON_FAILURE: 'true'` 和输入 `cache-on-failure: true`：固定版本 action 会根据该输入重写环境变量，二者一致才能使失败后的保存生效。已有精确键命中时 action 不重写缓存。实现依据：[固定版本 rust-cache](https://github.com/Swatinem/rust-cache/tree/d1527c8f67ef9af357290475d4af4b0fab8f12e0)。
 - **独立 TagLib 缓存**：`lint`、`test` 和预热在构建前将 `git submodule status taglib | awk '{print $1}'` 写入 `TAGLIB_SHA`，通过 `actions/cache` 缓存 `target/taglib`，键为 `${{ runner.os }}-${{ runner.arch }}-taglib-${{ env.TAGLIB_SHA }}`；该目录按 target/profile 存放 CMake 输出。它在 Rust cache 恢复之后恢复，并在 Rust cache 清理之前保存。TagLib 使用 `actions/cache` 默认的成功后保存；Rust 的失败保存选项不作用于这个独立缓存。预热没有测试步骤，因此测试失败不会阻止预热保存。
 - **Linux 软件包缓存**：`ci.yml` 与预热的 Linux 步骤统一调用本地 composite action `.github/actions/linux-deps`（包列表只在这里维护）。它把下载的 `.deb` 缓存在 `/tmp/apt-archives`，键为 `apt-<os>-<arch>-<runner 镜像版本与 action 文件的哈希>`，并按 `apt-<os>-<arch>-` 前缀回退，缺的包才下载。只有预热写缓存（`save-cache: "true"`），`ci.yml` 只恢复。命中时仍执行 `apt-get update` 与解包安装。
 
@@ -89,9 +89,9 @@ cargo build --locked -p xtask
 
 | Job | Runner | 打包内容与输出 Artifact |
 | :--- | :--- | :--- |
-| `macos` (`aarch64-apple-darwin`) | `macos-latest` | `cargo build --release --locked` 生成 `target/release/music-manage`；组装 `Music Manage.app`（含 `Contents/Resources/binaries` 与 `Contents/MacOS/resources/binaries` 软链、`icon.icns`、`assets/skills`、`licenses`、`CC0-1.0.txt`、`PUBLIC-DOMAIN.md` 及 `scripts/build-ffmpeg` 源码要约材料）；可选 Developer ID 签名后生成 `bundle-aarch64-apple-darwin`（`.dmg`） |
-| `windows` (`x86_64-pc-windows-msvc`) | `windows-latest` | 构建 `target/release/music-manage.exe`；组装含 `resources/binaries`、`resources/icons/icon.ico`、`assets/skills`、许可与 FFmpeg 构建脚本材料的目录并压缩为 `bundle-x86_64-pc-windows-msvc`（`.zip`） |
-| `linux` (`x86_64-unknown-linux-gnu`) | `ubuntu-latest` | 构建 `target/release/music-manage`；组装应用目录（Linux 运行时默认解析系统 `PATH` 或 `MM_FFMPEG_PATH` 下的 `ffmpeg`/`ffprobe`）并打包为 `bundle-x86_64-unknown-linux-gnu`（`.tar.gz`） |
+| `macos` (`aarch64-apple-darwin`) | `macos-latest` | `cargo build --release --locked` 生成 `target/release/reelvox`；组装 `Reelvox.app`（含 `Contents/Resources/binaries` 与 `Contents/MacOS/resources/binaries` 软链、`icon.icns`、`assets/skills`、`licenses`、`CC0-1.0.txt`、`PUBLIC-DOMAIN.md` 及 `scripts/build-ffmpeg` 源码要约材料）；可选 Developer ID 签名后生成 `bundle-aarch64-apple-darwin`（`.dmg`） |
+| `windows` (`x86_64-pc-windows-msvc`) | `windows-latest` | 构建 `target/release/reelvox.exe`；组装含 `resources/binaries`、`resources/icons/icon.ico`、`assets/skills`、许可与 FFmpeg 构建脚本材料的目录并压缩为 `bundle-x86_64-pc-windows-msvc`（`.zip`） |
+| `linux` (`x86_64-unknown-linux-gnu`) | `ubuntu-latest` | 构建 `target/release/reelvox`；组装应用目录（Linux 运行时默认解析系统 `PATH` 或 `RV_FFMPEG_PATH` 下的 `ffmpeg`/`ffprobe`）并打包为 `bundle-x86_64-unknown-linux-gnu`（`.tar.gz`） |
 
 ---
 
@@ -142,7 +142,7 @@ bash scripts/guardrails.sh --full
 
 # 5. 离屏 GPU 像素探针验证（Metal 无头渲染）
 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
-  cargo test --locked -p mm-ui --features test-support --test rendering
+  cargo test --locked -p rv-ui --features test-support --test rendering
 
 # 5. 锁定依赖的 Release 构建（CI 中仅 main 执行）
 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
@@ -162,7 +162,7 @@ scripts/build-ffmpeg/verify.sh aarch64-apple-darwin
 Linux 容器使用独立的命名 volume 保存 Cargo 产物：
 
 ```bash
-docker run --rm -v "$PWD":/w -v mm-linux-target:/tmp/lt -w /w \
+docker run --rm -v "$PWD":/w -v rv-linux-target:/tmp/lt -w /w \
   -e CARGO_TARGET_DIR=/tmp/lt -e CARGO_PROFILE_DEV_DEBUG=0 \
   -e CARGO_PROFILE_TEST_DEBUG=0 -e CARGO_INCREMENTAL=0 rust:1.100-bookworm bash -c '
   export PATH=/usr/local/cargo/bin:$PATH
@@ -183,7 +183,7 @@ CARGO_TARGET_DIR=/tmp/wingnu-target cargo clippy \
   --target x86_64-pc-windows-gnu --workspace --all-targets -- -D warnings
 ```
 
-容器以 **root** 身份运行，而 root 绕过文件权限，所以断言「权限拒绝」的测试在那里会误报失败（`mm-secrets` 的 `try_prune_logs_propagates_permission_denied_and_ignores_not_found`、`mm-taglib` 的 `unicode_paths_multiple_pictures_and_read_only_failures_preserve_existing_tags`）。
+容器以 **root** 身份运行，而 root 绕过文件权限，所以断言「权限拒绝」的测试在那里会误报失败（`rv-secrets` 的 `try_prune_logs_propagates_permission_denied_and_ignores_not_found`、`rv-taglib` 的 `unicode_paths_multiple_pictures_and_read_only_failures_preserve_existing_tags`）。
 
 跑测试时用 `setpriv` 去掉 DAC 覆盖能力，容器里的权限语义就和 CI 的 `runner` 用户一致了：
 

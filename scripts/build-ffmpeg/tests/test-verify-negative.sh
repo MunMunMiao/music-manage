@@ -25,7 +25,7 @@ pass() { printf 'ok    %s\n' "$*"; }
   exit 2
 }
 
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/mm-verify-negative.XXXXXX")
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/rv-verify-negative.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
 # verify.sh accepts only aarch64-apple-darwin. Each case still has its own

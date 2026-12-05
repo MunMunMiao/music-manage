@@ -2,7 +2,7 @@
 
 ## Quick Reference for Claude / AI Agents
 
-Read [AGENTS.md](AGENTS.md) for the authoritative `music-manage` architecture, crate tier boundaries, `gpui-kit` `0.11.0` testing contract, state-machine, lint and error conventions, LGPL FFmpeg sidecar rules, and build hygiene. Settled and rejected decisions are in [docs/project-decisions.md](docs/project-decisions.md).
+Read [AGENTS.md](AGENTS.md) for the authoritative `reelvox` architecture, crate tier boundaries, `gpui-kit` `0.11.0` testing contract, state-machine, lint and error conventions, LGPL FFmpeg sidecar rules, and build hygiene. Settled and rejected decisions are in [docs/project-decisions.md](docs/project-decisions.md).
 
 Essential commands:
 
@@ -11,7 +11,7 @@ Essential commands:
 bash scripts/install-git-hooks.sh
 
 # Mandatory pre-commit anti-drift guardrails, Rules 1–9 (<5s: crate DAG + lint inheritance, unsafe,
-# UI focus/size, 10-locale i18n, components, toolchain, process/engine boundary, mm-core contract,
+# UI focus/size, 10-locale i18n, components, toolchain, process/engine boundary, rv-core contract,
 # design tokens) + cargo fmt --check + actionlint
 bash scripts/guardrails.sh
 
@@ -25,18 +25,18 @@ CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
 
 # Workspace and plugin UI tests as CI runs them (.config/nextest.toml)
 cargo nextest run --workspace --profile ci -E 'not binary(=rendering)'
-cargo nextest run --locked -p mm-ui --features test-support --profile ci -E 'binary(=plugins)'
-cargo test -p mm-ui --features test-support --test plugins
+cargo nextest run --locked -p rv-ui --features test-support --profile ci -E 'binary(=plugins)'
+cargo test -p rv-ui --features test-support --test plugins
 
 # Fast GPUI shell with live Inspector & Keyboard/Profiler DevTools (⌘⌥I / Ctrl+Shift+I)
-cargo run -p mm-ui --profile dev-fast --features devtools
+cargo run -p rv-ui --profile dev-fast --features devtools
 
 # Standalone shell playground
-cargo run -p mm-ui --example playground --features devtools,test-support -- --scene shell
+cargo run -p rv-ui --example playground --features devtools,test-support -- --scene shell
 
 # Offscreen GPU pixel verification (macOS Metal / Linux WGPU)
 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 \
-  cargo test -p mm-ui --features test-support --test rendering
+  cargo test -p rv-ui --features test-support --test rendering
 
 # Pre-push gate: every strict Clippy configuration (incl. the Windows target) + cargo machete
 bash scripts/guardrails.sh --lint
@@ -45,4 +45,4 @@ bash scripts/guardrails.sh --lint
 bash scripts/guardrails.sh --full
 ```
 
-To add a built-in plugin, create `crates/plugins/<id>/`, wire its dependency and test feature into `mm-ui`, register it in `builtin_plugins()`, and add its tests under `crates/mm-ui/tests/plugins/`. [AGENTS.md §2](AGENTS.md#add-a-built-in-plugin)
+To add a built-in plugin, create `crates/plugins/<id>/`, wire its dependency and test feature into `rv-ui`, register it in `builtin_plugins()`, and add its tests under `crates/rv-ui/tests/plugins/`. [AGENTS.md §2](AGENTS.md#add-a-built-in-plugin)

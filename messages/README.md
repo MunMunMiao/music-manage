@@ -2,8 +2,8 @@
 
 Application copy lives in `messages/parts/<area>.<locale>.json`. Each plugin keeps
 its copy in `crates/plugins/<id>/messages/<area>.<locale>.json`.
-`crates/mm-i18n/build.rs` validates and merges the parts at compile time into
-Cargo's `$OUT_DIR/messages/<locale>.json`, then `mm-i18n` embeds those catalogs.
+`crates/rv-i18n/build.rs` validates and merges the parts at compile time into
+Cargo's `$OUT_DIR/messages/<locale>.json`, then `rv-i18n` embeds those catalogs.
 There is no Node, Paraglide, or script generation step. `messages/*.json` stays
 gitignored; do not add merged catalogs to the tree.
 
@@ -33,12 +33,12 @@ Arabic (`ar`) is a right-to-left locale.
    the UI substitutes them later.
 3. Keep the area prefix: `library.title` belongs in `library.<locale>.json`,
    `shell.appName` in `shell.<locale>.json`.
-4. Verify with `cargo test -p mm-i18n`. The build script watches `messages/parts/`
+4. Verify with `cargo test -p rv-i18n`. The build script watches `messages/parts/`
    and the discovered plugin message directories. Registering a new plugin in
    the workspace `Cargo.toml` triggers discovery again.
 
 `build.rs` lists the locales inline. Adding or removing a locale means updating
-that `LOCALES` constant and the `include_str!` catalogs in `crates/mm-i18n`,
+that `LOCALES` constant and the `include_str!` catalogs in `crates/rv-i18n`,
 which is outside a normal copy change.
 
 ## Validation
@@ -65,5 +65,5 @@ deterministic output. Normal repository builds use the parts directory.
 ## Verify
 
 ```bash
-cargo test -p mm-i18n
+cargo test -p rv-i18n
 ```
