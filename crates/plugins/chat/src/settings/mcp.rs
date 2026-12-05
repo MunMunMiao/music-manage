@@ -1,6 +1,6 @@
 //! MCP server workbench, OAuth actions, tool policy, and JSON import.
 
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 use std::collections::{BTreeMap, HashMap};
 use std::time::Duration;
 
@@ -18,19 +18,19 @@ use gpui_kit::{
     AnyElement, App, Entity, EventEmitter, FocusHandle, Global, IntoElement, Role, SharedString,
     Window, div, px,
 };
-use mm_ai::normalize_mcp_prefix;
-use mm_core::{
+use rv_ai::normalize_mcp_prefix;
+use rv_core::{
     CreateMcpServerInput, IdParams, Locale, McpAuthKind, McpConnectionState, McpSecretInput,
     McpServerStatus, McpServerSummary, McpToolInfo, McpToolsParams, RpcErrorPayload,
     SetMcpSecretParams, UpdateMcpServerInput,
 };
-use mm_i18n::t;
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
-use mm_ui_kit::components::disclosure::Disclosure;
-use mm_ui_kit::components::empty_state::EmptyDensity;
-use mm_ui_kit::components::{FieldLabel, MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
-use mm_ui_kit::theme::MonoTheme;
+use rv_i18n::t;
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
+use rv_ui_kit::components::disclosure::Disclosure;
+use rv_ui_kit::components::empty_state::EmptyDensity;
+use rv_ui_kit::components::{FieldLabel, MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
+use rv_ui_kit::theme::MonoTheme;
 
 pub(super) mod page;
 use page::McpPage;
@@ -49,7 +49,7 @@ use super::mcp_helpers::{
     import_placeholder, import_title, imported_servers, parse_claude_cursor_mcp_json,
     state_badge_variant, state_label, validate_mcp_url_input,
 };
-use mm_plugin_api::settings::{
+use rv_plugin_api::settings::{
     entity_id_suffix, retry_banner, segmented_tabs_control, settings_empty_state,
     settings_loading_row,
 };
@@ -444,7 +444,7 @@ pub(super) fn render(view: &mut McpPage, cx: &mut Context<McpPage>, narrow: bool
     let state = view.host.clone();
     let theme = state.services().theme(cx);
     let locale = state.services().locale(cx);
-    let text = move |key: &str| mm_i18n::t(locale, key).to_owned();
+    let text = move |key: &str| rv_i18n::t(locale, key).to_owned();
     let detail = view.mcp.adding || view.mcp.selected.is_some();
     div()
         .id("mcp-workbench")
@@ -682,7 +682,7 @@ fn flush_header(view: &mut McpPage, window: &mut Window, cx: &mut Context<McpPag
     if name.is_empty() && value.is_empty() {
         return true;
     }
-    if !mm_ai::is_valid_mcp_header_name(name) {
+    if !rv_ai::is_valid_mcp_header_name(name) {
         view.mcp.card_error = Some(view.host.t("mcp.form.headers.invalid", cx));
         cx.notify();
         return false;

@@ -12,20 +12,20 @@ use gpui_kit::{
     AnyElement, App, Context, IntoElement, ParentElement, Render, SharedString, Styled,
     Subscription, WeakEntity, Window, div, px,
 };
-use mm_audio::analysis::{
+use rv_audio::analysis::{
     ChannelMode, FalloffSpeed, FreqScale, SpectrumAnalyzer, SpectrumPeakMode, SpectrumSlope,
     WindowKind, extract_channel_frames, freq_to_note,
 };
-use mm_audio::{AudioTap, AudioTapLease, AudioTapSnapshot, TapPoint};
-use mm_core::MeterPaletteChoice;
-use mm_plugin_api::realtime::{
+use rv_audio::{AudioTap, AudioTapLease, AudioTapSnapshot, TapPoint};
+use rv_core::MeterPaletteChoice;
+use rv_plugin_api::realtime::{
     analyzer_config_popover, analyzer_header, config_row, schedule_realtime_frame,
 };
-use mm_plugin_api::{HostEvent, PluginHost};
-use mm_ui_kit::components::{
+use rv_plugin_api::{HostEvent, PluginHost};
+use rv_ui_kit::components::{
     MonoButton, MonoButtonSize, PlotCanvas, PlotPoint, compact_select_end,
 };
-use mm_ui_kit::theme::{MeterPalette, MonoTheme, metrics};
+use rv_ui_kit::theme::{MeterPalette, MonoTheme, metrics};
 
 use crate::render::{self, PaintData};
 use crate::state::{SpectrumDisplayMode, SpectrumState};

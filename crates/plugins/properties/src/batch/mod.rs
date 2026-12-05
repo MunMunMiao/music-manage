@@ -28,29 +28,29 @@ use gpui_kit::{
     Render, Role, SharedString, Styled, Subscription, Task, Window, div, img, px,
 };
 use inputs::{PreviewInputs, detail_ids};
-use mm_core::{
-    BatchEditPreview, BatchEditRequest, BatchEditWarningKind, BatchRule, CaseMode, CoverEdit,
-    FieldAction, I64Map, SelectionCoverKind, SelectionSharedField, SelectionSummary, TrackDetail,
-    TrackIdsParams, UndoBatchParams,
-};
-use mm_core::{TabRecord, js_trim};
-use mm_plugin_api::pane::{
-    dock_segmented_tabs, empty_mark, fresh_input, grid_cell, observed_text, pane_shell,
-    preview_table, sync_input, watch_input,
-};
-use mm_plugin_api::tab_store::{TabStore, existing_tab_store, tab_store};
-use mm_plugin_api::tasks::spawn_blocking;
-use mm_plugin_api::{HostEvent, PluginHost, track_set_key};
-use mm_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
-use mm_ui_kit::components::empty_state::EmptyState;
-use mm_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
-use mm_ui_kit::format::format_duration;
-use mm_ui_kit::theme::tabular_font_features;
 use rules::parse_auto;
 #[cfg(feature = "test-support")]
 pub use rules::rule_error;
 #[cfg(not(feature = "test-support"))]
 use rules::rule_error;
+use rv_core::{
+    BatchEditPreview, BatchEditRequest, BatchEditWarningKind, BatchRule, CaseMode, CoverEdit,
+    FieldAction, I64Map, SelectionCoverKind, SelectionSharedField, SelectionSummary, TrackDetail,
+    TrackIdsParams, UndoBatchParams,
+};
+use rv_core::{TabRecord, js_trim};
+use rv_plugin_api::pane::{
+    dock_segmented_tabs, empty_mark, fresh_input, grid_cell, observed_text, pane_shell,
+    preview_table, sync_input, watch_input,
+};
+use rv_plugin_api::tab_store::{TabStore, existing_tab_store, tab_store};
+use rv_plugin_api::tasks::spawn_blocking;
+use rv_plugin_api::{HostEvent, PluginHost, track_set_key};
+use rv_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
+use rv_ui_kit::components::empty_state::EmptyState;
+use rv_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
+use rv_ui_kit::format::format_duration;
+use rv_ui_kit::theme::tabular_font_features;
 
 const BATCH_FIELDS: &[(&str, &str, &str)] = &[
     ("TITLE", "title", "library.columns.title"),

@@ -12,18 +12,18 @@ use gpui_kit::{
     AnyElement, App, Context, Entity, FocusHandle, IntoElement, ParentElement, Render,
     ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, div, px,
 };
-use mm_audio::PlayerStatus;
-use mm_core::{RpcErrorPayload, TrackIdsParams};
-use mm_media::lyrics::{
+use rv_audio::PlayerStatus;
+use rv_core::{RpcErrorPayload, TrackIdsParams};
+use rv_media::lyrics::{
     LoadedLyrics, LrcDisplayGroup, LyricsKind, LyricsPluginSettings, LyricsReadSource,
     LyricsSaveTarget, LyricsWritePlan, SaveLyricsResult, TrackLyricsSnapshot, active_line_index,
     build_display_groups, decode_lyrics_bytes, format_lrc, has_valid_timestamps, parse_lyrics,
     plan_lyrics_write,
 };
-use mm_plugin_api::tasks::{spawn_blocking, spawn_task};
-use mm_plugin_api::{HostEvent, PluginHost};
-use mm_ui_kit::components::ToastTone;
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_plugin_api::tasks::{spawn_blocking, spawn_task};
+use rv_plugin_api::{HostEvent, PluginHost};
+use rv_ui_kit::components::ToastTone;
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 use crate::state::{
     LYRICS_PLUGIN, LyricsConfig, LyricsDraft, LyricsMode, LyricsTabState, SyncedEditorSubTab,

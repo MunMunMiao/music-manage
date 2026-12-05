@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use mm_core::{FieldAction, TrackDetail};
+use rv_core::{FieldAction, TrackDetail};
 
 use super::{CUE_KEYS, STANDARD_KEYS};
-use mm_core::js_trim;
+use rv_core::js_trim;
 
 pub(super) fn fields_from_detail(track: &TrackDetail) -> BTreeMap<String, String> {
     let mut fields = BTreeMap::new();

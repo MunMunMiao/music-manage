@@ -14,21 +14,21 @@ use gpui_kit::{
     App, Context, Entity, IntoElement, ParentElement, Render, SharedString, Styled, Subscription,
     Window, div, px,
 };
-use mm_core::{
+use rv_core::{
     TrackDetail, TrackIdsParams, TranscodePreset, TranscodePresetId, TranscodeTracksResult,
 };
-use mm_plugin_api::pane::{
+use rv_plugin_api::pane::{
     form_grid_cols, fresh_input, observed_text, pane_shell, sync_input, sync_input_placeholder,
     watch_input,
 };
-use mm_plugin_api::tab_store::{TabStore, tab_store};
-use mm_plugin_api::tasks::spawn_blocking;
-use mm_plugin_api::{HostEvent, PluginHost};
-use mm_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
-use mm_ui_kit::components::empty_state::EmptyState;
-use mm_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
-use mm_ui_kit::format::format_compact_audio_spec;
-use mm_ui_kit::theme::{MonoTheme, metrics, tabular_font_features};
+use rv_plugin_api::tab_store::{TabStore, tab_store};
+use rv_plugin_api::tasks::spawn_blocking;
+use rv_plugin_api::{HostEvent, PluginHost};
+use rv_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
+use rv_ui_kit::components::empty_state::EmptyState;
+use rv_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
+use rv_ui_kit::format::format_compact_audio_spec;
+use rv_ui_kit::theme::{MonoTheme, metrics, tabular_font_features};
 
 use super::TranscodeTabState;
 
@@ -713,7 +713,7 @@ impl Render for TranscodeView {
                     self.host.t("transcode.subtitle", cx),
                     theme,
                 )
-                .density(mm_ui_kit::components::empty_state::EmptyDensity::Compact),
+                .density(rv_ui_kit::components::empty_state::EmptyDensity::Compact),
             );
         }
         if cue {
@@ -780,7 +780,7 @@ impl Render for TranscodeView {
                                 div()
                                     .text_size(metrics::FONT_SIZE_XS)
                                     .text_color(theme.fg_2)
-                                    .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                                    .font_family(rv_ui_kit::theme::mono_font_family(cx))
                                     .font_features(tabular_font_features())
                                     .child(observed_text(spec)),
                             ),

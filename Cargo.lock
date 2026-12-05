@@ -7158,379 +7158,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mm-ai"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "futures",
- "insta",
- "mm-core",
- "mm-db",
- "mm-secrets",
- "rand 0.9.5",
- "regex",
- "reqwest 0.13.5",
- "rig",
- "rig-rmcp",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "mm-app"
-version = "0.1.0"
-dependencies = [
- "futures",
- "mm-ai",
- "mm-audio",
- "mm-core",
- "mm-db",
- "mm-media",
- "mm-secrets",
- "mm-taglib",
- "open",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "url",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "mm-audio"
-version = "0.1.0"
-dependencies = [
- "assert_no_alloc",
- "cpal",
- "mm-core",
- "mm-taglib",
- "rodio",
- "rtrb",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "mm-core"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "chrono",
- "regex",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "mm-db"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "mm-core",
- "proptest",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "unicode-normalization",
-]
-
-[[package]]
-name = "mm-i18n"
-version = "0.1.0"
-dependencies = [
- "insta",
- "mm-core",
- "serde_json",
-]
-
-[[package]]
-name = "mm-media"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "encoding_rs",
- "image",
- "mm-core",
- "mm-db",
- "mm-taglib",
- "proptest",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "mm-plugin-api"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-app",
- "mm-core",
- "mm-i18n",
- "mm-ui-kit",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "url",
-]
-
-[[package]]
-name = "mm-plugin-chat"
-version = "0.1.0"
-dependencies = [
- "futures",
- "gpui-kit",
- "mm-ai",
- "mm-app",
- "mm-core",
- "mm-i18n",
- "mm-plugin-api",
- "mm-ui-kit",
- "rfd",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "mm-plugin-cover-viewer"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-core",
- "mm-db",
- "mm-i18n",
- "mm-plugin-api",
- "mm-ui-kit",
- "serde",
- "tracing",
-]
-
-[[package]]
-name = "mm-plugin-lyrics"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-audio",
- "mm-core",
- "mm-media",
- "mm-plugin-api",
- "mm-ui-kit",
- "rfd",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mm-plugin-oscilloscope"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-audio",
- "mm-core",
- "mm-plugin-api",
- "mm-ui-kit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mm-plugin-peak-meter"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-audio",
- "mm-core",
- "mm-plugin-api",
- "mm-ui-kit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mm-plugin-properties"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "futures",
- "gpui-kit",
- "image",
- "mm-core",
- "mm-i18n",
- "mm-media",
- "mm-plugin-api",
- "mm-ui-kit",
- "rfd",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "mm-plugin-spectrogram"
-version = "0.1.0"
-dependencies = [
- "cosmic-text",
- "gpui-kit",
- "image",
- "mm-audio",
- "mm-core",
- "mm-db",
- "mm-plugin-api",
- "mm-ui-kit",
- "rfd",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
-]
-
-[[package]]
-name = "mm-plugin-spectrum"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-audio",
- "mm-core",
- "mm-plugin-api",
- "mm-ui-kit",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mm-plugin-transcode"
-version = "0.1.0"
-dependencies = [
- "futures",
- "gpui-kit",
- "mm-app",
- "mm-core",
- "mm-media",
- "mm-plugin-api",
- "mm-ui-kit",
- "rfd",
- "serde",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "mm-secrets"
-version = "0.1.0"
-dependencies = [
- "aes-gcm",
- "base64 0.22.1",
- "chrono",
- "keyring",
- "mm-core",
- "rand 0.9.5",
- "regex",
- "rusqlite",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
- "uuid",
- "zip",
-]
-
-[[package]]
-name = "mm-taglib"
-version = "0.1.0"
-dependencies = [
- "cc",
- "cmake",
- "serde",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "mm-ui"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "futures",
- "gpui-devtools",
- "gpui-kit",
- "image",
- "mm-ai",
- "mm-app",
- "mm-audio",
- "mm-core",
- "mm-db",
- "mm-i18n",
- "mm-media",
- "mm-plugin-api",
- "mm-plugin-chat",
- "mm-plugin-cover-viewer",
- "mm-plugin-lyrics",
- "mm-plugin-oscilloscope",
- "mm-plugin-peak-meter",
- "mm-plugin-properties",
- "mm-plugin-spectrogram",
- "mm-plugin-spectrum",
- "mm-plugin-transcode",
- "mm-secrets",
- "mm-ui-kit",
- "regex",
- "rfd",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "mm-ui-kit"
-version = "0.1.0"
-dependencies = [
- "gpui-kit",
- "mm-core",
- "mm-i18n",
-]
-
-[[package]]
 name = "moka"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10598,6 +10225,379 @@ dependencies = [
  "unicode-ccc",
  "unicode-properties",
  "unicode-script",
+]
+
+[[package]]
+name = "rv-ai"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "futures",
+ "insta",
+ "rand 0.9.5",
+ "regex",
+ "reqwest 0.13.5",
+ "rig",
+ "rig-rmcp",
+ "rusqlite",
+ "rv-core",
+ "rv-db",
+ "rv-secrets",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "rv-app"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "open",
+ "rusqlite",
+ "rv-ai",
+ "rv-audio",
+ "rv-core",
+ "rv-db",
+ "rv-media",
+ "rv-secrets",
+ "rv-taglib",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "rv-audio"
+version = "0.1.0"
+dependencies = [
+ "assert_no_alloc",
+ "cpal",
+ "rodio",
+ "rtrb",
+ "rv-core",
+ "rv-taglib",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "rv-core"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "chrono",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rv-db"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "proptest",
+ "rusqlite",
+ "rv-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "rv-i18n"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "rv-core",
+ "serde_json",
+]
+
+[[package]]
+name = "rv-media"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "encoding_rs",
+ "image",
+ "proptest",
+ "regex",
+ "rusqlite",
+ "rv-core",
+ "rv-db",
+ "rv-taglib",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "rv-plugin-api"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rv-app",
+ "rv-core",
+ "rv-i18n",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "rv-plugin-chat"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "rfd",
+ "rv-ai",
+ "rv-app",
+ "rv-core",
+ "rv-i18n",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "rv-plugin-cover-viewer"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rv-core",
+ "rv-db",
+ "rv-i18n",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "tracing",
+]
+
+[[package]]
+name = "rv-plugin-lyrics"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rfd",
+ "rv-audio",
+ "rv-core",
+ "rv-media",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rv-plugin-oscilloscope"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rv-audio",
+ "rv-core",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rv-plugin-peak-meter"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rv-audio",
+ "rv-core",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rv-plugin-properties"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures",
+ "gpui-kit",
+ "image",
+ "rfd",
+ "rv-core",
+ "rv-i18n",
+ "rv-media",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "rv-plugin-spectrogram"
+version = "0.1.0"
+dependencies = [
+ "cosmic-text",
+ "gpui-kit",
+ "image",
+ "rfd",
+ "rv-audio",
+ "rv-core",
+ "rv-db",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
+name = "rv-plugin-spectrum"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rv-audio",
+ "rv-core",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "rv-plugin-transcode"
+version = "0.1.0"
+dependencies = [
+ "futures",
+ "gpui-kit",
+ "rfd",
+ "rv-app",
+ "rv-core",
+ "rv-media",
+ "rv-plugin-api",
+ "rv-ui-kit",
+ "serde",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "rv-secrets"
+version = "0.1.0"
+dependencies = [
+ "aes-gcm",
+ "base64 0.22.1",
+ "chrono",
+ "keyring",
+ "rand 0.9.5",
+ "regex",
+ "rusqlite",
+ "rv-core",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "uuid",
+ "zip",
+]
+
+[[package]]
+name = "rv-taglib"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "cmake",
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rv-ui"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "futures",
+ "gpui-devtools",
+ "gpui-kit",
+ "image",
+ "regex",
+ "rfd",
+ "rv-ai",
+ "rv-app",
+ "rv-audio",
+ "rv-core",
+ "rv-db",
+ "rv-i18n",
+ "rv-media",
+ "rv-plugin-api",
+ "rv-plugin-chat",
+ "rv-plugin-cover-viewer",
+ "rv-plugin-lyrics",
+ "rv-plugin-oscilloscope",
+ "rv-plugin-peak-meter",
+ "rv-plugin-properties",
+ "rv-plugin-spectrogram",
+ "rv-plugin-spectrum",
+ "rv-plugin-transcode",
+ "rv-secrets",
+ "rv-ui-kit",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "rv-ui-kit"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "rv-core",
+ "rv-i18n",
 ]
 
 [[package]]

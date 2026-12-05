@@ -94,19 +94,19 @@ selftest() (
   fixture=$(mktemp -d)
   trap 'rm -rf "$fixture"' EXIT
   trap 'exit 1' HUP INT TERM
-  mkdir -p "$fixture/crates/mm-core" "$fixture/xtask" "$fixture/.github/workflows"
+  mkdir -p "$fixture/crates/rv-core" "$fixture/xtask" "$fixture/.github/workflows"
   cat > "$fixture/Cargo.toml" <<'EOF'
 [workspace]
 members = [
-  "crates/mm-core",
+  "crates/rv-core",
   "xtask",
 ]
 [workspace.package]
 rust-version = "1.100"
 EOF
   printf '[toolchain]\nchannel = "1.100.0"\n' > "$fixture/rust-toolchain.toml"
-  printf '[package]\nrust-version.workspace = true\n' > "$fixture/crates/mm-core/Cargo.toml"
-  cp "$fixture/crates/mm-core/Cargo.toml" "$fixture/xtask/Cargo.toml"
+  printf '[package]\nrust-version.workspace = true\n' > "$fixture/crates/rv-core/Cargo.toml"
+  cp "$fixture/crates/rv-core/Cargo.toml" "$fixture/xtask/Cargo.toml"
   check_toolchain "$fixture" >/dev/null
 
   expect_failure() {
@@ -120,7 +120,7 @@ EOF
     fi
   }
 
-  for manifest in crates/mm-core/Cargo.toml xtask/Cargo.toml; do
+  for manifest in crates/rv-core/Cargo.toml xtask/Cargo.toml; do
     printf '[package]\n' > "$fixture/$manifest"
     expect_failure "$manifest: require rust-version.workspace = true"
     for bad_version in '"1.100"' '"1.99"' '{ workspace = false }'; do

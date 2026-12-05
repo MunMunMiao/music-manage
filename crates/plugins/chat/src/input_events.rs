@@ -194,7 +194,7 @@ impl ChatView {
     pub fn choose_model(
         &mut self,
         provider_id: i64,
-        kind: mm_core::ProviderKind,
+        kind: rv_core::ProviderKind,
         model: String,
         cx: &mut Context<Self>,
     ) {
@@ -204,8 +204,8 @@ impl ChatView {
         let changed =
             self.chat.provider_id != Some(provider_id) || self.chat.model.as_ref() != Some(&model);
         self.chat.provider_id = Some(provider_id);
-        self.chat.reasoning_effort = mm_core::clamp_reasoning_effort(
-            mm_core::resolve_supported_reasoning_efforts(kind, &model),
+        self.chat.reasoning_effort = rv_core::clamp_reasoning_effort(
+            rv_core::resolve_supported_reasoning_efforts(kind, &model),
             self.chat.reasoning_effort,
         );
         self.chat.model = Some(model);
@@ -406,8 +406,8 @@ impl ChatView {
 )]
 pub fn skill_key(skill: &SkillSummary) -> String {
     let source = match skill.source {
-        mm_core::SkillSourceKind::Builtin => "builtin",
-        mm_core::SkillSourceKind::User => "user",
+        rv_core::SkillSourceKind::Builtin => "builtin",
+        rv_core::SkillSourceKind::User => "user",
     };
     format!("{source}-{}", skill.name)
 }

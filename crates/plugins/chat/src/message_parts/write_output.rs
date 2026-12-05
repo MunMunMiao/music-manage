@@ -46,9 +46,9 @@ pub fn format_structured_write_summary(
 ) -> Option<StructuredWriteDetails> {
     let value = coerce_object(output)?;
     match tool_name {
-        mm_ai::tool_name::TRANSCODE_TRACKS => format_transcode(locale, args_raw, &value),
-        mm_ai::tool_name::IMPORT_PATHS => format_import(locale, &value),
-        mm_ai::tool_name::REMOVE_FROM_WORKLIST => format_remove(locale, &value),
+        rv_ai::tool_name::TRANSCODE_TRACKS => format_transcode(locale, args_raw, &value),
+        rv_ai::tool_name::IMPORT_PATHS => format_import(locale, &value),
+        rv_ai::tool_name::REMOVE_FROM_WORKLIST => format_remove(locale, &value),
         _ => None,
     }
 }

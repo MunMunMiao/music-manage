@@ -1,6 +1,6 @@
 # `cargo nextest` configuration. CI and `scripts/guardrails.sh --full` run the `ci` profile:
 #   cargo nextest run --locked --workspace --profile ci -E 'not binary(=rendering)'
-#   cargo nextest run --locked -p mm-ui --features test-support --profile ci -E 'binary(=plugins)'
+#   cargo nextest run --locked -p rv-ui --features test-support --profile ci -E 'binary(=plugins)'
 
 [test-groups]
 # Tests that launch FFmpeg/FFprobe (fixture encodes, probes, transcodes) or open a real audio
@@ -11,7 +11,7 @@ media-tools = { max-threads = 1 }
 
 [profile.default]
 # The offscreen GPU suite is a custom harness (`harness = false`) that nextest cannot list; it
-# runs as `cargo test -p mm-ui --features test-support --test rendering`. Command-line filters
+# runs as `cargo test -p rv-ui --features test-support --test rendering`. Command-line filters
 # are intersected with this one. The separate plugin UI run enables `test-support`.
 default-filter = 'not binary(=rendering)'
 # Turn a deadlock into a bounded failure after 120s instead of burning the 90-minute CI timeout.
@@ -23,18 +23,18 @@ fail-fast = false
 # edit here. A module that also holds a few pure tests is serialized whole; those run in
 # milliseconds. `real_device` tests (ignored in CI, decision #13) need the audio device alone.
 filter = '''
-    (package(=mm-audio) & (
+    (package(=rv-audio) & (
         binary(=perf_and_stress)
         | test(/^(decoder::ffmpeg|cache::cover)::|^player::tests::(seek|transport)::|real_device/)
     ))
-    | (package(=mm-media) & test(/^(binaries|lyrics|transcoder)::tests::|^tests::(cue_scan|edit_batch|perf_bench|probe_binaries|scan_stream|transcode)::/))
-    | (package(=mm-app) & test(/^tests::(coverage|e2e|perf_benchmarks|settings)::/))
-    | package(=mm-taglib)
+    | (package(=rv-media) & test(/^(binaries|lyrics|transcoder)::tests::|^tests::(cue_scan|edit_batch|perf_bench|probe_binaries|scan_stream|transcode)::/))
+    | (package(=rv-app) & test(/^tests::(coverage|e2e|perf_benchmarks|settings)::/))
+    | package(=rv-taglib)
 '''
 test-group = "media-tools"
 
 [[profile.default.overrides]]
-filter = 'package(=mm-ui) & binary(=plugins) & test(/^(transcode|properties)::/)'
+filter = 'package(=rv-ui) & binary(=plugins) & test(/^(transcode|properties)::/)'
 test-group = "media-tools"
 
 [profile.ci]

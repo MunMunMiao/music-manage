@@ -5,11 +5,11 @@ use gpui_kit::base::{LogicalStyledExt, TestSupportExt, TestTextExt};
 use gpui_kit::component::Icon;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, FontWeight, IntoElement, Role, SharedString, div, px};
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 use super::ChatView;
 use super::composer::render_composer;
-use mm_ui_kit::components::{
+use rv_ui_kit::components::{
     EmptyDensity, EmptyState, MonoButton, MonoButtonVariant, disclosure_chevron,
 };
 

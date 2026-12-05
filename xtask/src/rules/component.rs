@@ -10,19 +10,19 @@ use crate::token::{Source, Sources, ident, punct};
 const BANS: &[(&str, &str)] = &[
     (
         "deferred(",
-        "use `mm_ui_kit::components::{ModalDialog, AnchoredPopover, ContextPopup}` or `gpui_kit::component::popover::Popover` instead of raw `deferred(...)`",
+        "use `rv_ui_kit::components::{ModalDialog, AnchoredPopover, ContextPopup}` or `gpui_kit::component::popover::Popover` instead of raw `deferred(...)`",
     ),
     (
         "anchored(",
-        "use `mm_ui_kit::components::{AnchoredPopover, ContextPopup}` instead of raw `anchored(...)`",
+        "use `rv_ui_kit::components::{AnchoredPopover, ContextPopup}` instead of raw `anchored(...)`",
     ),
     (
         "MODAL_SCRIM",
-        "use `mm_ui_kit::components::{ModalDialog, ConfirmDialog}` instead of raw `MODAL_SCRIM` overlays",
+        "use `rv_ui_kit::components::{ModalDialog, ConfirmDialog}` instead of raw `MODAL_SCRIM` overlays",
     ),
     (
         "bounded_popover",
-        "use `mm_ui_kit::components::AnchoredPopover` instead of legacy `bounded_popover`",
+        "use `rv_ui_kit::components::AnchoredPopover` instead of legacy `bounded_popover`",
     ),
     (
         "checkbox_button",
@@ -30,23 +30,23 @@ const BANS: &[(&str, &str)] = &[
     ),
     (
         "status_tag",
-        "use `mm_ui_kit::components::StatusBadge` instead of legacy `status_tag`",
+        "use `rv_ui_kit::components::StatusBadge` instead of legacy `status_tag`",
     ),
     (
         "chat_button",
-        "use `mm_ui_kit::components::MonoButton` instead of legacy `chat_button`",
+        "use `rv_ui_kit::components::MonoButton` instead of legacy `chat_button`",
     ),
     (
         "confirm_danger_action(",
-        "use `mm_ui_kit::components::InlineConfirm` instead of a hand-rolled inline confirmation",
+        "use `rv_ui_kit::components::InlineConfirm` instead of a hand-rolled inline confirmation",
     ),
     (
         "modal_scrim(",
-        "use `mm_ui_kit::components::{ModalDialog, ConfirmDialog}` instead of painting a scrim colour",
+        "use `rv_ui_kit::components::{ModalDialog, ConfirmDialog}` instead of painting a scrim colour",
     ),
 ];
 
-/// The retired `mono_*` button helpers; every button is now `mm_ui_kit::components::MonoButton`.
+/// The retired `mono_*` button helpers; every button is now `rv_ui_kit::components::MonoButton`.
 const LEGACY_BUTTONS: &[&str] = &[
     "mono_button",
     "mono_icon_button",
@@ -74,14 +74,14 @@ const CANVAS_EXCEPTION_CAPS: &[(&str, usize, &str)] = &[
         "[DOMAIN_EXCEPTION] Measures live slash-command composer bounds (`picker_anchor`) for `AnchoredPopover::resolve_anchor`; `gpui-kit 0.11.0` `div()` exposes no layout-bounds callback.",
     ),
     (
-        "crates/mm-ui/src/library/mod.rs",
+        "crates/rv-ui/src/library/mod.rs",
         1,
         "[DOMAIN_EXCEPTION] Virtualized `TrackTableView` RTL initial horizontal scroll snap; `gpui-kit 0.11.0` `ScrollHandle` has no layout-ready callback.",
     ),
 ];
 
 const RAW_ROLE_EXCEPTION_CAPS: &[(&str, usize, &str)] = &[(
-    "crates/mm-ui/src/dialogs/image_viewer_window.rs",
+    "crates/rv-ui/src/dialogs/image_viewer_window.rs",
     1,
     "[DOMAIN_EXCEPTION] Full-bleed `0x08090c` zoom/pan image viewer overlay and optional native OS window sets `Role::Dialog` directly (incompatible with `ModalDialog`'s constrained centered card).",
 )];
@@ -187,7 +187,7 @@ fn path_separator(tokens: &[TokenTree]) -> bool {
 
 fn host_path_len(tokens: &[TokenTree]) -> Option<usize> {
     let mut i = 0;
-    for names in [&["crate", "super", "mm_ui_kit"][..], &["components"][..]] {
+    for names in [&["crate", "super", "rv_ui_kit"][..], &["components"][..]] {
         if tokens
             .get(i)
             .is_some_and(|token| names.iter().any(|name| ident(token, name)))
@@ -507,9 +507,9 @@ fn check_caps(root: &Path, path: &Path, sites: &Sites, report: &mut Report) {
                 );
             }
         } else if is_canvas {
-            report.error(root, path, first, format!("unallowlisted raw `canvas(` call(s) (count={count}, {desc}); use `gpui-kit` / `mm_ui_kit::components` or document a `[DOMAIN_EXCEPTION]` if strictly impossible"));
+            report.error(root, path, first, format!("unallowlisted raw `canvas(` call(s) (count={count}, {desc}); use `gpui-kit` / `rv_ui_kit::components` or document a `[DOMAIN_EXCEPTION]` if strictly impossible"));
         } else {
-            report.error(root, path, first, format!("unallowlisted raw generic `Role::{}` ({desc}); use `mm_ui_kit::components::{{ModalDialog, ConfirmDialog, AlertBanner, ContextPopup, AnchoredPopover, MonoMenuRow, NavTabs, tab_strip, strip_tab, MonoSegmentedTabs}}` or gpui-kit `Switch`/`Checkbox`/`Slider`", sites.roles[0].1));
+            report.error(root, path, first, format!("unallowlisted raw generic `Role::{}` ({desc}); use `rv_ui_kit::components::{{ModalDialog, ConfirmDialog, AlertBanner, ContextPopup, AnchoredPopover, MonoMenuRow, NavTabs, tab_strip, strip_tab, MonoSegmentedTabs}}` or gpui-kit `Switch`/`Checkbox`/`Slider`", sites.roles[0].1));
         }
     }
 }
@@ -541,7 +541,7 @@ pub(crate) fn check(sources: &Sources, report: &mut Report) {
                 root,
                 path,
                 line,
-                format!("retired button helper `{legacy}`; build every button with `mm_ui_kit::components::MonoButton`"),
+                format!("retired button helper `{legacy}`; build every button with `rv_ui_kit::components::MonoButton`"),
             );
         }
         if !SCRIM_OWNERS.iter().any(|owner| rel == Path::new(owner)) {
@@ -550,7 +550,7 @@ pub(crate) fn check(sources: &Sources, report: &mut Report) {
                     root,
                     path,
                     line,
-                    format!("scrim colour `{scrim}` outside the theme and Layer-2 overlays; use `mm_ui_kit::components::{{ModalDialog, ConfirmDialog}}`"),
+                    format!("scrim colour `{scrim}` outside the theme and Layer-2 overlays; use `rv_ui_kit::components::{{ModalDialog, ConfirmDialog}}`"),
                 );
             }
         }
@@ -687,10 +687,10 @@ mod tests {
         let report = report_for(&[
             (
                 "crates/plugins/demo/src/view.rs",
-                "fn view() { deferred(div()); mm_ui_kit::components::ModalDialog::new(\"m\", theme).role(Role::Dialog); }",
+                "fn view() { deferred(div()); rv_ui_kit::components::ModalDialog::new(\"m\", theme).role(Role::Dialog); }",
             ),
             (
-                "crates/mm-ui-kit/src/components/x.rs",
+                "crates/rv-ui-kit/src/components/x.rs",
                 "fn view() { deferred(div()); }",
             ),
         ]);
@@ -703,23 +703,23 @@ mod tests {
     #[test]
     fn original_clean_components_tests_and_layer2_builders() {
         let report = report_for(&[
-            ("crates/mm-ui-kit/src/components/modal_dialog.rs", WRAPPER),
-            ("crates/mm-ui/src/tests.rs", TEST_FILE),
-            ("crates/mm-ui/src/clean_pane.rs", CLEAN),
+            ("crates/rv-ui-kit/src/components/modal_dialog.rs", WRAPPER),
+            ("crates/rv-ui/src/tests.rs", TEST_FILE),
+            ("crates/rv-ui/src/clean_pane.rs", CLEAN),
         ]);
         assert!(report.errors.is_empty(), "{:?}", report.errors);
         for path in [
-            "crates/mm-ui-kit/src/components/mod.rs",
-            "crates/mm-ui-kit/src/components/nested/wrapper.rs",
-            "crates/mm-ui/src/tests.rs",
-            "crates/mm-ui/src/parity_tests.rs",
-            "crates/mm-ui/src/ui_tree_audit.rs",
-            "crates/mm-ui/src/feature_tests.rs",
-            "crates/mm-ui/src/test_support.rs",
-            "crates/mm-ui/src/tests/fixture.rs",
-            "crates/mm-ui/src/test_support/fixture.rs",
-            "crates/mm-ui/tests/rendering.rs",
-            "crates/mm-ui/examples/playground.rs",
+            "crates/rv-ui-kit/src/components/mod.rs",
+            "crates/rv-ui-kit/src/components/nested/wrapper.rs",
+            "crates/rv-ui/src/tests.rs",
+            "crates/rv-ui/src/parity_tests.rs",
+            "crates/rv-ui/src/ui_tree_audit.rs",
+            "crates/rv-ui/src/feature_tests.rs",
+            "crates/rv-ui/src/test_support.rs",
+            "crates/rv-ui/src/tests/fixture.rs",
+            "crates/rv-ui/src/test_support/fixture.rs",
+            "crates/rv-ui/tests/rendering.rs",
+            "crates/rv-ui/examples/playground.rs",
         ] {
             assert!(report_for(&[(path, TEST_FILE)]).errors.is_empty(), "{path}");
         }
@@ -727,7 +727,7 @@ mod tests {
 
     #[test]
     fn original_zero_allowlist_mutations_report_exact_lines() {
-        let report = report_for(&[("crates/mm-ui/src/bad_overlay.rs", BANNED)]);
+        let report = report_for(&[("crates/rv-ui/src/bad_overlay.rs", BANNED)]);
         assert_eq!(report.errors.len(), 11, "{:?}", report.errors);
         for (line, pattern) in [
             (2, "deferred("),
@@ -754,7 +754,7 @@ mod tests {
 
     #[test]
     fn original_unallowlisted_canvas_and_every_generic_role() {
-        let report = report_for(&[("crates/mm-ui/src/bad_roles.rs", RAW_ROLES)]);
+        let report = report_for(&[("crates/rv-ui/src/bad_roles.rs", RAW_ROLES)]);
         assert_eq!(report.errors.len(), 2, "{:?}", report.errors);
         assert!(report.errors[0].contains("bad_roles.rs:2: unallowlisted raw `canvas(`"));
         let error = &report.errors[1];
@@ -780,7 +780,7 @@ mod tests {
     fn original_cap_growth_mutations() {
         let report = report_for(&[
             ("crates/plugins/chat/src/composer.rs", GROW_CANVAS),
-            ("crates/mm-ui/src/dialogs/image_viewer_window.rs", GROW_ROLE),
+            ("crates/rv-ui/src/dialogs/image_viewer_window.rs", GROW_ROLE),
         ]);
         assert_eq!(report.errors.len(), 2);
         for path in ["chat/src/composer.rs", "dialogs/image_viewer_window.rs"] {
@@ -801,9 +801,9 @@ mod tests {
     fn caps_pass_at_baseline_and_warn_when_reduced() {
         let baseline = report_for(&[
             ("crates/plugins/chat/src/composer.rs", "canvas();"),
-            ("crates/mm-ui/src/library/mod.rs", "gpui_kit::canvas();"),
+            ("crates/rv-ui/src/library/mod.rs", "gpui_kit::canvas();"),
             (
-                "crates/mm-ui/src/dialogs/image_viewer_window.rs",
+                "crates/rv-ui/src/dialogs/image_viewer_window.rs",
                 "div().role(gpui_kit::Role::Dialog);",
             ),
         ]);
@@ -905,8 +905,8 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
                 "crate::components::",
                 "super::components::",
                 "components::modal::",
-                "mm_ui_kit::components::",
-                "mm_ui_kit::",
+                "rv_ui_kit::components::",
+                "rv_ui_kit::",
             ] {
                 let code = format!("{prefix}{host}::new().role(Role::Dialog)");
                 assert!(sites(&code).roles.is_empty(), "{code}");
@@ -914,7 +914,7 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
         }
         for code in [
             "fn f(mut p: &crate::components::ModalDialog) { p.role(Role::Dialog); }",
-            "fn f(p: &mm_ui_kit::components::ModalDialog) { p.role(Role::Dialog); }",
+            "fn f(p: &rv_ui_kit::components::ModalDialog) { p.role(Role::Dialog); }",
             "fn f<'a>(p: &'a mut ModalDialog<'a>) { p.open(true).role(Role::Dialog); }",
             "let p: ModalDialog = build(); p.role(Role::Dialog);",
             "let p: ModalDialog; p = build(); p.role(Role::Dialog);",
@@ -974,7 +974,7 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
                 .is_empty()
         );
         let report = report_for(&[(
-            "crates/mm-ui/src/settings/sidebar.rs",
+            "crates/rv-ui/src/settings/sidebar.rs",
             "fn f() { div().role(Role::Tab); }",
         )]);
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
@@ -985,8 +985,8 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
     #[test]
     fn retired_button_helpers_and_scrims_are_rejected_outside_their_owners() {
         let report = report_for(&[(
-            "crates/mm-ui/src/library/rows.rs",
-            "use mm_ui_kit::components::mono_button;\nfn f() {\n    mono_icon_button(\"x\");\n    let s = theme.scrim;\n    div().bg(theme.scrim_overlay);\n    modal_scrim(&theme);\n    confirm_danger_action(a, b);\n}\n",
+            "crates/rv-ui/src/library/rows.rs",
+            "use rv_ui_kit::components::mono_button;\nfn f() {\n    mono_icon_button(\"x\");\n    let s = theme.scrim;\n    div().bg(theme.scrim_overlay);\n    modal_scrim(&theme);\n    confirm_danger_action(a, b);\n}\n",
         )]);
         let errors = &report.errors;
         assert_eq!(errors.len(), 6, "{errors:?}");
@@ -1012,7 +1012,7 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
         // The theme defines the scrim tokens; components own the overlays.
         assert!(
             report_for(&[(
-                "crates/mm-ui-kit/src/theme.rs",
+                "crates/rv-ui-kit/src/theme.rs",
                 "fn map(mono: &MonoTheme) { colors.overlay = mono.scrim; }"
             )])
             .errors
@@ -1020,7 +1020,7 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
         );
         assert!(
             report_for(&[(
-                "crates/mm-ui-kit/src/components/modal_dialog.rs",
+                "crates/rv-ui-kit/src/components/modal_dialog.rs",
                 "pub fn modal_scrim(theme: &MonoTheme) -> Hsla { theme.scrim }\npub fn mono_button() {}"
             )])
             .errors
@@ -1029,7 +1029,7 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
         // Strings, comments and look-alike names are not uses.
         assert!(
             report_for(&[(
-                "crates/mm-ui/src/ui_tree_audit.rs",
+                "crates/rv-ui/src/ui_tree_audit.rs",
                 "// theme.scrim mono_button()\nconst IDS: &[&str] = &[\"settings-dialog-scrim\", \"mono_button\"];\nfn scrimmed() { let scrim = theme.viewer_surface; div().bg(scrim); MonoButton::new(\"a\", \"b\"); layer.scrim(); }"
             )])
             .errors
@@ -1043,17 +1043,17 @@ struct Fields { #[cfg(test)] field: checkbox_button, live: u8 }
         let sources = Sources::read(root, &Default::default());
         let mut report = Report::default();
         check(&sources, &mut report);
-        assert_eq!(report.errors, ["crates/mm-ui/src:1: missing directory"]);
+        assert_eq!(report.errors, ["crates/rv-ui/src:1: missing directory"]);
         let root = root.parent().expect("workspace root");
         let sources = Sources {
             root: root.to_owned(),
-            files: Err("crates/mm-ui-kit/src/probe.rs:2: cannot tokenize Rust".to_owned()),
+            files: Err("crates/rv-ui-kit/src/probe.rs:2: cannot tokenize Rust".to_owned()),
         };
         let mut report = Report::default();
         check(&sources, &mut report);
         assert_eq!(
             report.errors,
-            ["crates/mm-ui-kit/src/probe.rs:2: cannot tokenize Rust"]
+            ["crates/rv-ui-kit/src/probe.rs:2: cannot tokenize Rust"]
         );
     }
 }

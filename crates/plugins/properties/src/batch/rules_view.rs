@@ -1,14 +1,14 @@
 //! Rule list rendering and the per-rule toggle/text commands.
-use mm_ui_kit::components::MonoButton;
+use rv_ui_kit::components::MonoButton;
 
 use super::*;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 impl BatchView {
     pub(super) fn render_rules(
         &self,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         div()
@@ -59,7 +59,7 @@ impl BatchView {
         &self,
         tab_id: &str,
         rule: &RuleEntry,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let uid = rule.uid;
@@ -243,7 +243,7 @@ impl BatchView {
         uid: u64,
         selected: &[String],
         kind: &str,
-        _theme: mm_ui_kit::theme::MonoTheme,
+        _theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let pane = cx.entity();
@@ -284,7 +284,7 @@ impl BatchView {
         tab_id: &str,
         uid: u64,
         current: CaseMode,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let modes = [

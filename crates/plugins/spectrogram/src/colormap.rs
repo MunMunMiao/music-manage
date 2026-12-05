@@ -8,8 +8,8 @@ use std::sync::Arc;
 
 use gpui_kit::RenderImage;
 use image::{Rgba, RgbaImage};
-use mm_audio::{SpectrogramChannelMode, SpectrogramData};
-use mm_core::{spectrogram_diff_rgb, spectrogram_palette_rgb};
+use rv_audio::{SpectrogramChannelMode, SpectrogramData};
+use rv_core::{spectrogram_diff_rgb, spectrogram_palette_rgb};
 
 use crate::state::SpectrogramConfig;
 
@@ -177,8 +177,8 @@ fn lerp(from: f32, to: f32, t: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_audio::{WindowKind, compute_spectrogram_from_pcm};
-    use mm_core::SpectrogramPaletteChoice;
+    use rv_audio::{WindowKind, compute_spectrogram_from_pcm};
+    use rv_core::SpectrogramPaletteChoice;
 
     fn tone_data(sample_rate: u32, tones: &[(f32, f32)], noise: f32) -> SpectrogramData {
         let frames = sample_rate as usize;

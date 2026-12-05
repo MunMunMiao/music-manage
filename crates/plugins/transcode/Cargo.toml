@@ -1,10 +1,10 @@
 [package]
-name = "mm-plugin-transcode"
+name = "rv-plugin-transcode"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "Batch audio transcode queue for Music Manage."
+description = "Batch audio transcode queue for Reelvox."
 
 [features]
 test-support = []
@@ -12,11 +12,11 @@ test-support = []
 [dependencies]
 futures.workspace = true
 gpui-kit.workspace = true
-mm-app.workspace = true
-mm-core.workspace = true
-mm-media.workspace = true
-mm-plugin-api.workspace = true
-mm-ui-kit.workspace = true
+rv-app.workspace = true
+rv-core.workspace = true
+rv-media.workspace = true
+rv-plugin-api.workspace = true
+rv-ui-kit.workspace = true
 rfd.workspace = true
 serde.workspace = true
 tokio.workspace = true

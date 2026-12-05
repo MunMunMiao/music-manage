@@ -14,19 +14,19 @@ use gpui_kit::{
     AnyElement, App, Context, FocusHandle, IntoElement, ParentElement, Render, RenderImage,
     SharedString, Subscription, Task, WeakEntity, Window, div, px, relative,
 };
-use mm_audio::{
+use rv_audio::{
     DecodeCancelToken, PlayerStatus, SpectrogramChannelMode, SpectrogramData, SpectrogramFreqScale,
 };
-use mm_core::{SpectrogramPaletteChoice, TrackIdsParams};
-use mm_db::TrackQueryOptions;
-use mm_plugin_api::realtime::analyzer_header;
-use mm_plugin_api::tasks::{spawn_blocking, spawn_task};
-use mm_plugin_api::{HostEvent, NowPlaying, PluginHost};
-use mm_ui_kit::components::{
+use rv_core::{SpectrogramPaletteChoice, TrackIdsParams};
+use rv_db::TrackQueryOptions;
+use rv_plugin_api::realtime::analyzer_header;
+use rv_plugin_api::tasks::{spawn_blocking, spawn_task};
+use rv_plugin_api::{HostEvent, NowPlaying, PluginHost};
+use rv_ui_kit::components::{
     AlertBanner, AlertTone, EmptyState, MonoButton, MonoButtonSize, MonoButtonVariant, PlotCanvas,
     PlotPoint, PlotPointerEvent, PlotRect, PlotScrollEvent,
 };
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 use crate::colormap::{self, TextureParams};
 use crate::render::{self, FrameData, RenderTrackInfo, TrackSlot, contains};

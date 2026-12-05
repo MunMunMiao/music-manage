@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::settings::blocking_rpc;
-use mm_plugin_api::tasks::spawn_task;
+use rv_plugin_api::tasks::spawn_task;
 
 pub(in crate::settings) fn reload(view: &mut ProvidersPage, cx: &mut Context<ProvidersPage>) {
     let app = view.host.services().app(cx);
@@ -77,7 +77,7 @@ pub(in crate::settings) fn save_provider(
         return;
     }
     let locale = state.services().locale(cx);
-    let text = move |key: &str| mm_i18n::t(locale, key).to_owned();
+    let text = move |key: &str| rv_i18n::t(locale, key).to_owned();
     let name = text_of(&view.providers.add_name, cx).trim().to_owned();
     let model = text_of(&view.providers.add_model, cx).trim().to_owned();
     let url = text_of(&view.providers.add_url, cx);
@@ -175,7 +175,7 @@ pub(in crate::settings) fn save_edit(
         return;
     }
     let locale = state.services().locale(cx);
-    let text = move |key: &str| mm_i18n::t(locale, key).to_owned();
+    let text = move |key: &str| rv_i18n::t(locale, key).to_owned();
     let name = text_of(&view.providers.edit_name, cx).trim().to_owned();
     let url = text_of(&view.providers.edit_url, cx);
     let model = text_of(&view.providers.edit_model, cx).trim().to_owned();

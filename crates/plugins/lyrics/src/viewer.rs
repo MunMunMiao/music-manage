@@ -13,12 +13,12 @@ use gpui_kit::{
     AnyElement, App, FontWeight, IntoElement, ParentElement, Role, ScrollHandle, SharedString,
     Styled, Window, div, px,
 };
-use mm_media::lyrics::{LoadedLyrics, LrcDisplayGroup, LyricsKind};
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::{
+use rv_media::lyrics::{LoadedLyrics, LrcDisplayGroup, LyricsKind};
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::{
     AlertBanner, AlertTone, EmptyDensity, EmptyState, MonoButton, MonoButtonSize, MonoButtonVariant,
 };
-use mm_ui_kit::theme::{MonoTheme, metrics, mono_font_family};
+use rv_ui_kit::theme::{MonoTheme, metrics, mono_font_family};
 
 use crate::state::{LyricsAlign, LyricsConfig};
 

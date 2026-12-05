@@ -1,16 +1,16 @@
 //! Loaded-track layout and the common-fields grid.
-use mm_ui_kit::components::{CoverSize, MonoButton, cover_placeholder};
+use rv_ui_kit::components::{CoverSize, MonoButton, cover_placeholder};
 
 use super::*;
 use crate::view_mode;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 impl SingleView {
     pub(super) fn render_loaded(
         &mut self,
         sub: SingleSubTab,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         width: f32,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
@@ -67,7 +67,7 @@ impl SingleView {
         &self,
         track: &TrackDetail,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         width: f32,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
@@ -264,7 +264,7 @@ impl SingleView {
     fn render_field_grid(
         &self,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         width: f32,
         cx: &mut Context<Self>,
     ) -> gpui_kit::Div {
@@ -322,7 +322,7 @@ impl SingleView {
                             .disabled(disabled)
                             .aria_label(SharedString::from(label));
                         if spec.mono {
-                            field = field.font_family(mm_ui_kit::theme::mono_font_family(cx));
+                            field = field.font_family(rv_ui_kit::theme::mono_font_family(cx));
                         }
                         field
                     })),

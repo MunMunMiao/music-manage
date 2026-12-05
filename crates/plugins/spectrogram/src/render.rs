@@ -6,11 +6,11 @@
 use std::sync::Arc;
 
 use gpui_kit::{App, RenderImage};
-use mm_audio::{DecodeCancelToken, SpectrogramData, SpectrogramTimeAlign};
-use mm_core::{SpectrogramPaletteChoice, TrackRow};
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
-use mm_ui_kit::theme::{SpectrogramOverlayPalette, metrics};
+use rv_audio::{DecodeCancelToken, SpectrogramData, SpectrogramTimeAlign};
+use rv_core::{SpectrogramPaletteChoice, TrackRow};
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
+use rv_ui_kit::theme::{SpectrogramOverlayPalette, metrics};
 
 use crate::colormap::rgba_to_render_image;
 use crate::state::{CompareLayout, SpectrogramConfig, ViewportState, resolve_compare_pair};
@@ -133,9 +133,9 @@ pub(crate) fn build_colorbar_texture(
     for y in 0..COLORBAR_TEX_H {
         let norm = 1.0 - y as f32 / (COLORBAR_TEX_H - 1) as f32;
         let rgb = if is_diff {
-            mm_core::spectrogram_diff_rgb(norm)
+            rv_core::spectrogram_diff_rgb(norm)
         } else {
-            mm_core::spectrogram_palette_rgb(palette, norm, light_plot)
+            rv_core::spectrogram_palette_rgb(palette, norm, light_plot)
         };
         for x in 0..COLORBAR_TEX_W {
             image.put_pixel(x, y, image::Rgba([rgb[0], rgb[1], rgb[2], 255]));

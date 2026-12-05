@@ -15,8 +15,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache};
 use image::{Rgba, RgbaImage};
-use mm_audio::{SpectrogramData, SpectrogramFreqScale};
-use mm_core::{RgbaColor, SpectrogramOverlayTokens, ThemeTokens};
+use rv_audio::{SpectrogramData, SpectrogramFreqScale};
+use rv_core::{RgbaColor, SpectrogramOverlayTokens, ThemeTokens};
 
 use crate::colormap::{TextureParams, render_diff_rgba, render_track_rgba};
 use crate::state::{
@@ -584,9 +584,9 @@ fn draw_colorbar(
         // Row 0 is the top of the bar.
         let t = 1.0 - row as f32 / (rows.saturating_sub(1).max(1)) as f32;
         let [r, g, b] = if is_diff {
-            mm_core::spectrogram_diff_rgb(t)
+            rv_core::spectrogram_diff_rgb(t)
         } else {
-            mm_core::spectrogram_palette_rgb(config.palette, t, light_plot)
+            rv_core::spectrogram_palette_rgb(config.palette, t, light_plot)
         };
         for dx in 0..COLORBAR_W {
             blend_at(canvas, (x + dx) as i32, (top + row) as i32, [r, g, b, 255]);
@@ -823,7 +823,7 @@ impl TextRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_audio::{WindowKind, compute_spectrogram_from_pcm};
+    use rv_audio::{WindowKind, compute_spectrogram_from_pcm};
 
     fn tone_track(seconds: f64) -> Arc<SpectrogramData> {
         let sample_rate = 44_100u32;

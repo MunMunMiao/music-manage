@@ -1,4 +1,4 @@
-# Workspace Clippy configuration for music-manage.
+# Workspace Clippy configuration for reelvox.
 # Enforced via `scripts/guardrails.sh --full` and `.github/workflows/ci.yml`.
 too-many-arguments-threshold = 8
 type-complexity-threshold = 350

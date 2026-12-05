@@ -1,11 +1,11 @@
 //! Per-tab spectrum configuration and its persisted representation.
 
-use mm_audio::TapPoint;
-use mm_audio::analysis::{
+use rv_audio::TapPoint;
+use rv_audio::analysis::{
     ChannelMode, FalloffSpeed, FreqScale, SpectrumConfig, SpectrumPeakMode, SpectrumSlope,
     WindowKind,
 };
-use mm_core::MeterPaletteChoice;
+use rv_core::MeterPaletteChoice;
 use serde::{Deserialize, Serialize};
 
 /// Valid band counts, smallest to largest.
@@ -111,7 +111,7 @@ fn snap_i32(value: i32, choices: &[i32]) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_plugin_api::decode_state;
+    use rv_plugin_api::decode_state;
     use serde_json::json;
 
     #[test]

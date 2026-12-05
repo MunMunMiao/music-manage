@@ -1,6 +1,6 @@
 use super::*;
-use mm_ui_kit::components::Panel;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::components::Panel;
+use rv_ui_kit::theme::metrics;
 
 fn effort_label_key(effort: ReasoningEffort) -> &'static str {
     match effort {

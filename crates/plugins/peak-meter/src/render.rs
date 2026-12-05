@@ -5,9 +5,9 @@
 //! 2 px gaps while the total width stays inside the available space.
 
 use gpui_kit::Hsla;
-use mm_audio::analysis::{PeakChannelState, PeakHoldMode};
-use mm_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
-use mm_ui_kit::theme::{MeterPalette, metrics};
+use rv_audio::analysis::{PeakChannelState, PeakHoldMode};
+use rv_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
+use rv_ui_kit::theme::{MeterPalette, metrics};
 
 use crate::state::{MeterBarStyle, MeterOrientation, PeakMeterState};
 

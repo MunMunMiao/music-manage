@@ -249,7 +249,7 @@ impl ChatView {
     pub(super) fn finish_stream(
         &mut self,
         conversation_id: Option<i64>,
-        error: Option<mm_core::RpcErrorPayload>,
+        error: Option<rv_core::RpcErrorPayload>,
         cx: &mut Context<Self>,
     ) {
         let locale = self.locale(cx);
@@ -286,7 +286,7 @@ impl ChatView {
         view.reducer.reset();
         view.note_live_dirty();
         view.live_status = Some(
-            mm_i18n::t(
+            rv_i18n::t(
                 locale,
                 match outcome {
                     RunOutcome::Success => "agent.announce.completed",
@@ -436,9 +436,9 @@ impl ChatView {
     }
 }
 
-pub(super) fn friendly_code(locale: mm_core::Locale, code: &str, fallback: &str) -> String {
+pub(super) fn friendly_code(locale: rv_core::Locale, code: &str, fallback: &str) -> String {
     let key = format!("agent.error.code.{code}");
-    let translated = mm_i18n::t(locale, &key);
+    let translated = rv_i18n::t(locale, &key);
     if translated == key {
         fallback.to_owned()
     } else {
@@ -446,12 +446,12 @@ pub(super) fn friendly_code(locale: mm_core::Locale, code: &str, fallback: &str)
     }
 }
 
-pub(super) fn reducer_error(reducer: &StreamReducer, locale: mm_core::Locale) -> VisibleError {
+pub(super) fn reducer_error(reducer: &StreamReducer, locale: rv_core::Locale) -> VisibleError {
     let code = reducer.error_code.as_deref().unwrap_or("other");
     let message = reducer
         .error_message
         .as_deref()
-        .unwrap_or_else(|| mm_i18n::t(locale, "agent.error.code.other"));
+        .unwrap_or_else(|| rv_i18n::t(locale, "agent.error.code.other"));
     VisibleError {
         message: friendly_code(locale, code, message),
         details: format!("{code}: {message}"),

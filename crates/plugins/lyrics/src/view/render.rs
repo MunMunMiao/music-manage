@@ -10,15 +10,15 @@ use gpui_kit::base::{Disableable as _, LogicalStyledExt as _};
 use gpui_kit::component::switch::Switch;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, Window, div, px};
-use mm_audio::PlayerStatus;
-use mm_media::lyrics::{LyricsKind, LyricsReadSource, LyricsSaveTarget, LyricsSourceKind};
-use mm_plugin_api::PluginHost;
-use mm_plugin_api::realtime::config_row;
-use mm_ui_kit::components::{
+use rv_audio::PlayerStatus;
+use rv_media::lyrics::{LyricsKind, LyricsReadSource, LyricsSaveTarget, LyricsSourceKind};
+use rv_plugin_api::PluginHost;
+use rv_plugin_api::realtime::config_row;
+use rv_ui_kit::components::{
     AnchoredPopover, BadgeVariant, MonoButton, MonoButtonSize, MonoButtonVariant, MonoSegmentedTab,
     MonoSegmentedTabs, PopoverAlign, StatusBadge, compact_select_end,
 };
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 use super::{LyricsView, action};
 use crate::editor_raw::{

@@ -9,16 +9,16 @@ use gpui_kit::{
     MouseMoveEvent, ObjectFit, Pixels, Point, Render, ScrollEvent, SharedString, Size,
     Subscription, Window, div, img, px,
 };
-use mm_core::{TrackIdsParams, TrackRow};
-use mm_db::TrackQueryOptions;
-use mm_plugin_api::{CoverLoad, HostEvent, NowPlaying, PluginHost, tasks::spawn_blocking};
-use mm_ui_kit::components::cover_placeholder;
-use mm_ui_kit::image_zoom::{DOUBLE_CLICK_ZOOM, anchor_zoom, fitted_image_box, wheel_zoom_factor};
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_core::{TrackIdsParams, TrackRow};
+use rv_db::TrackQueryOptions;
+use rv_plugin_api::{CoverLoad, HostEvent, NowPlaying, PluginHost, tasks::spawn_blocking};
+use rv_ui_kit::components::cover_placeholder;
+use rv_ui_kit::image_zoom::{DOUBLE_CLICK_ZOOM, anchor_zoom, fitted_image_box, wheel_zoom_factor};
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 use crate::{CoverViewerState, gallery, gallery_title};
 
-const PLACEHOLDER_SIDE: Pixels = px(mm_core::SPACE_32 * 4.);
+const PLACEHOLDER_SIDE: Pixels = px(rv_core::SPACE_32 * 4.);
 
 pub(super) struct CoverTrack {
     pub(super) id: i64,

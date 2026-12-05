@@ -2,8 +2,8 @@
 yanked = "deny"
 ignore = [
     # chrono is unmaintained; there is no safe upgrade in the 0.4 line yet.
-    # `time` is not a drop-in replacement for the formatting/parsing paths mm-ai and
-    # mm-ui use. Revisit when chrono ships a maintained release or we migrate off it.
+    # `time` is not a drop-in replacement for the formatting/parsing paths rv-ai and
+    # rv-ui use. Revisit when chrono ships a maintained release or we migrate off it.
     { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, no safe upgrade available; tracked in docs/project-decisions.md" },
 ]
 
@@ -88,9 +88,9 @@ allow-build-scripts = [
     "markup5ever",
     "memoffset",
     "mime_guess",
-    "mm-core", # Embeds the compiler version.
-    "mm-i18n", # Merges and validates the locale catalogs.
-    "mm-taglib", # Builds TagLib and the C++ FFI wrapper with cmake/cc.
+    "rv-core", # Embeds the compiler version.
+    "rv-i18n", # Merges and validates the locale catalogs.
+    "rv-taglib", # Builds TagLib and the C++ FFI wrapper with cmake/cc.
     "naga",
     "nix",
     "num-bigint-dig",

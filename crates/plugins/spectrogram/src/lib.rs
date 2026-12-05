@@ -9,16 +9,16 @@ use gpui_kit::{
     AnyElement, AnyView, App, AppContext, Context, Pixels, SharedString, WeakEntity, Window, px,
     size,
 };
-use mm_audio::{SpectrogramChannelMode, SpectrogramFreqScale, SpectrogramTimeAlign, WindowKind};
-use mm_core::{DockZoneId, SpectrogramPaletteChoice, dedup_ids};
-use mm_plugin_api::realtime::{analyzer_config_popover, config_row};
-use mm_plugin_api::tasks::spawn_blocking;
-use mm_plugin_api::{
+use rv_audio::{SpectrogramChannelMode, SpectrogramFreqScale, SpectrogramTimeAlign, WindowKind};
+use rv_core::{DockZoneId, SpectrogramPaletteChoice, dedup_ids};
+use rv_plugin_api::realtime::{analyzer_config_popover, config_row};
+use rv_plugin_api::tasks::spawn_blocking;
+use rv_plugin_api::{
     CommandContribution, Invocation, MenuContribution, MenuGroup, MenuItemAction, NewTab, Plugin,
     PluginCategory, PluginHost, PluginManifest, decode_state, encode_state, track_set_key,
 };
-use mm_ui_kit::components::{MonoButton, MonoButtonSize, ToastTone, compact_select_end};
-use mm_ui_kit::theme::MonoTheme;
+use rv_ui_kit::components::{MonoButton, MonoButtonSize, ToastTone, compact_select_end};
+use rv_ui_kit::theme::MonoTheme;
 
 use crate::export::ExportTrackMeta;
 use crate::state::{effective_channel_mode, resolve_compare_pair};
@@ -121,8 +121,8 @@ impl Plugin for Spectrogram {
 
     fn tab_subject_changed(
         &self,
-        previous: &mm_core::TabRecord,
-        current: &mm_core::TabRecord,
+        previous: &rv_core::TabRecord,
+        current: &rv_core::TabRecord,
     ) -> bool {
         let previous: state::SpectrogramTabState = decode_state(&previous.state);
         let current: state::SpectrogramTabState = decode_state(&current.state);
@@ -906,8 +906,8 @@ fn layout_label(host: &PluginHost, value: CompareLayout, cx: &App) -> String {
 mod tests {
     use super::*;
 
-    fn record(tab_state: &state::SpectrogramTabState) -> mm_core::TabRecord {
-        mm_core::TabRecord {
+    fn record(tab_state: &state::SpectrogramTabState) -> rv_core::TabRecord {
+        rv_core::TabRecord {
             id: "tab".to_owned(),
             plugin: ID.to_owned(),
             title: None,
@@ -939,7 +939,7 @@ mod tests {
         let plugin = plugin();
         let base = state::SpectrogramTabState::default();
         let mut recolored = base.clone();
-        recolored.config.palette = mm_core::SpectrogramPaletteChoice::Magma;
+        recolored.config.palette = rv_core::SpectrogramPaletteChoice::Magma;
         assert!(!plugin.tab_subject_changed(&record(&base), &record(&recolored)));
 
         let mut selection = base.clone();

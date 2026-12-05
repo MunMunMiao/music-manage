@@ -6,9 +6,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Entity, Hsla, IntoElement, SharedString, StyleRefinement, div, px,
 };
-use mm_ui_kit::components::{Disclosure, DisclosureChevron};
-use mm_ui_kit::theme::metrics;
-use mm_ui_kit::theme::mono_font_family;
+use rv_ui_kit::components::{Disclosure, DisclosureChevron};
+use rv_ui_kit::theme::metrics;
+use rv_ui_kit::theme::mono_font_family;
 
 pub(super) fn render_tool_row(
     pane_entity: &Entity<ChatView>,
@@ -192,7 +192,7 @@ pub(super) fn selectable_mono(cx: &gpui_kit::App, id: &str, text: &str, color: H
         .into_any_element()
 }
 
-fn status_color(status: ToolStatus, theme: &mm_ui_kit::theme::MonoTheme) -> Hsla {
+fn status_color(status: ToolStatus, theme: &rv_ui_kit::theme::MonoTheme) -> Hsla {
     match status {
         ToolStatus::Complete => theme.ok,
         ToolStatus::Error => theme.err,

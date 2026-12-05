@@ -62,12 +62,12 @@ fn check_tokens(root: &Path, path: &Path, stream: TokenStream, ffi: bool, report
                 root,
                 path,
                 token.span().start().line,
-                "`unsafe` keyword is forbidden outside `crates/mm-taglib`",
+                "`unsafe` keyword is forbidden outside `crates/rv-taglib`",
             );
         }
         if ffi && ident(token, "pub") && public_unsafe_fn(&tokens[i + 1..]) {
             report.error(root, path, token.span().start().line,
-                "FFI wrapper crate `mm-taglib` must expose only safe public Rust functions (`pub unsafe fn` is forbidden)");
+                "FFI wrapper crate `rv-taglib` must expose only safe public Rust functions (`pub unsafe fn` is forbidden)");
         }
         if let TokenTree::Group(group) = token {
             check_tokens(root, path, group.stream(), ffi, report);
@@ -84,7 +84,7 @@ pub(crate) fn check(sources: &Sources, metadata: &Metadata, report: &mut Report)
             return;
         }
     };
-    let ffi = root.join("crates/mm-taglib");
+    let ffi = root.join("crates/rv-taglib");
     for dir in &metadata.crate_dirs {
         if *dir == ffi {
             continue;

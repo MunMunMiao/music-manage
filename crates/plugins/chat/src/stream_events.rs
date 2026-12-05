@@ -33,7 +33,7 @@ impl ChatView {
                         .title
                         .clone()
                         .filter(|title| !title.trim().is_empty())
-                        .unwrap_or_else(|| mm_ai::derive_auto_chat_title(&run.prompt));
+                        .unwrap_or_else(|| rv_ai::derive_auto_chat_title(&run.prompt));
                     if run.submitted_draft.as_ref() == Some(&self.chat.draft) {
                         self.clear_submitted_draft(cx);
                     } else {
@@ -84,13 +84,13 @@ impl ChatView {
                     self.sync_transcript_scroller_for(None, false, cx);
                 }
                 let code = if cancelled {
-                    mm_core::RpcErrorCode::Cancelled
+                    rv_core::RpcErrorCode::Cancelled
                 } else {
-                    mm_core::RpcErrorCode::ProviderError
+                    rv_core::RpcErrorCode::ProviderError
                 };
                 self.finish_stream(
                     *conversation_id,
-                    Some(mm_core::RpcErrorPayload::new(code, message, None)),
+                    Some(rv_core::RpcErrorPayload::new(code, message, None)),
                     cx,
                 );
             }

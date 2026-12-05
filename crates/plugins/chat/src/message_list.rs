@@ -22,10 +22,10 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Entity, IntoElement, Role, SharedString, StyleRefinement, div, px,
 };
-use mm_app::is_safe_external_url;
-use mm_ui_kit::components::{Disclosure, DisclosureChevron, MonoButton, MonoButtonSize};
-use mm_ui_kit::theme::metrics;
-use mm_ui_kit::theme::{MonoTheme, tabular_font_features};
+use rv_app::is_safe_external_url;
+use rv_ui_kit::components::{Disclosure, DisclosureChevron, MonoButton, MonoButtonSize};
+use rv_ui_kit::theme::metrics;
+use rv_ui_kit::theme::{MonoTheme, tabular_font_features};
 use std::sync::Arc;
 
 /// Gap between markdown paragraphs: `metrics::SPACE_12` at GPUI's 16 px rem
@@ -141,7 +141,7 @@ pub(crate) fn render_message_list(
                         div()
                             .rounded_full()
                             .bg(theme.bg_elev)
-                            .shadow(mm_ui_kit::theme::mono_popover_shadow(&theme))
+                            .shadow(rv_ui_kit::theme::mono_popover_shadow(&theme))
                             .child(
                                 MonoButton::icon_only(
                                     "chat-jump-to-bottom",
@@ -359,7 +359,7 @@ pub(super) struct AssistantBits<'a> {
     pub(super) segments: &'a [CachedSegment],
     pub(super) plain_text: SharedString,
     pub(super) streaming: bool,
-    pub(super) usage: Option<&'a mm_core::ChatTurnUsage>,
+    pub(super) usage: Option<&'a rv_core::ChatTurnUsage>,
     pub(super) latency_ms: Option<u64>,
     pub(super) tps: Option<f64>,
     pub(super) is_last: bool,
@@ -467,7 +467,7 @@ struct CachedMarkdownElement {
     links: Arc<Vec<ResolvedMarkdownLink>>,
     code_blocks: Arc<[CachedCodeBlock]>,
     theme: MonoTheme,
-    locale: mm_core::Locale,
+    locale: rv_core::Locale,
     first_code_index: usize,
     image_source_ptr: Option<usize>,
     style: TextViewStyle,

@@ -1,7 +1,7 @@
 //! Fixture injection for tests and the playground, plus test-only introspection.
 
 use super::*;
-use mm_core::ReasoningEffort;
+use rv_core::ReasoningEffort;
 
 impl ChatView {
     pub fn locating_track_id(&self) -> Option<i64> {

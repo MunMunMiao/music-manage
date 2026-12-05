@@ -8,9 +8,9 @@ use gpui_kit::base::{LogicalStyledExt, TestSupportExt, TestTextExt};
 use gpui_kit::component::progress::Progress;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, IntoElement, SharedString, div, px};
-use mm_ui_kit::components::{MonoButton, MonoButtonVariant};
-use mm_ui_kit::theme::metrics;
-use mm_ui_kit::theme::{mono_font_family, tabular_font_features};
+use rv_ui_kit::components::{MonoButton, MonoButtonVariant};
+use rv_ui_kit::theme::metrics;
+use rv_ui_kit::theme::{mono_font_family, tabular_font_features};
 
 /// AI pane header bar height.
 const HEADER_H: gpui_kit::Pixels = px(38.);
@@ -93,7 +93,7 @@ pub(crate) fn render_header(
 
 fn context_budget(
     pane: &ChatView,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     cx: &gpui_kit::Context<ChatView>,
 ) -> impl IntoElement {
     let tokens = pane.context_tokens();

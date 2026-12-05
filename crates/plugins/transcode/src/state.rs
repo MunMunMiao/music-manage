@@ -1,6 +1,6 @@
 use gpui_kit::App;
-use mm_core::{TabRecord, TranscodePresetId};
-use mm_plugin_api::{PluginHost, tab_store::tab_store};
+use rv_core::{TabRecord, TranscodePresetId};
+use rv_plugin_api::{PluginHost, tab_store::tab_store};
 use serde::{Deserialize, Serialize};
 
 struct WarnedInvalidState;

@@ -11,7 +11,7 @@ impl ChatView {
         self.host.services().theme(cx)
     }
 
-    pub(crate) fn locale(&self, cx: &gpui_kit::App) -> mm_core::Locale {
+    pub(crate) fn locale(&self, cx: &gpui_kit::App) -> rv_core::Locale {
         self.host.services().locale(cx)
     }
 
@@ -225,7 +225,7 @@ impl ChatView {
                 _ => None,
             }
         }) {
-            tokens = tokens.saturating_add(mm_ai::estimate_text_tokens_cjk(text));
+            tokens = tokens.saturating_add(rv_ai::estimate_text_tokens_cjk(text));
         }
         if let Some(ChatMessage::Assistant { parts, .. }) = view
             .reducer
@@ -233,7 +233,7 @@ impl ChatView {
             .as_ref()
             .or(view.folded_live.as_ref())
         {
-            tokens = tokens.saturating_add(mm_ai::estimate_text_tokens_cjk(&plain_assistant_text(
+            tokens = tokens.saturating_add(rv_ai::estimate_text_tokens_cjk(&plain_assistant_text(
                 parts,
             )));
         }
@@ -328,9 +328,9 @@ impl ChatView {
     pub(super) fn effective_skills(&self) -> impl Iterator<Item = &SkillSummary> {
         self.skills.iter().filter(|skill| {
             skill.enabled
-                && (skill.source == mm_core::SkillSourceKind::User
+                && (skill.source == rv_core::SkillSourceKind::User
                     || !self.skills.iter().any(|other| {
-                        other.source == mm_core::SkillSourceKind::User && other.name == skill.name
+                        other.source == rv_core::SkillSourceKind::User && other.name == skill.name
                     }))
         })
     }

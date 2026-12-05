@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::{AnyView, App, AppContext, Pixels, SharedString, Window, px, size};
-use mm_core::{DockZoneId, TabRecord};
-use mm_plugin_api::{
+use rv_core::{DockZoneId, TabRecord};
+use rv_plugin_api::{
     CommandContribution, Invocation, MenuContribution, MenuGroup, MenuItemAction, NewTab, Plugin,
     PluginCategory, PluginHost, PluginManifest, SettingsPageContribution,
     SettingsSearchContribution, encode_state,
@@ -195,7 +195,7 @@ impl Plugin for LyricsPlugin {
         let title = host
             .services()
             .app(cx)
-            .get_tracks(&mm_core::TrackIdsParams {
+            .get_tracks(&rv_core::TrackIdsParams {
                 ids: vec![track_id],
             })
             .ok()

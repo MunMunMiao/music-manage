@@ -130,7 +130,7 @@ impl SingleView {
                     app.update_tags(UpdateTagsInput {
                         source: Some(EditSource::UiSingle),
                         summary: String::new(),
-                        edits: vec![mm_core::TrackEditPlan {
+                        edits: vec![rv_core::TrackEditPlan {
                             track_id,
                             fields: delta,
                             cover: if is_cue { None } else { cover },
@@ -375,7 +375,7 @@ fn clear_dock_draft(
         if let Some(title) = title {
             services.set_tab_state_and_title(
                 tab_id,
-                mm_plugin_api::encode_state(&tab),
+                rv_plugin_api::encode_state(&tab),
                 Some(title),
                 cx,
             );

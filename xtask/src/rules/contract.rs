@@ -24,7 +24,7 @@ fn foreign_dependencies(metadata: &Value) -> BTreeSet<String> {
         .as_array()
         .into_iter()
         .flatten()
-        .find(|package| package["name"] == "mm-core")
+        .find(|package| package["name"] == "rv-core")
     else {
         return BTreeSet::new();
     };
@@ -154,15 +154,15 @@ fn check_items(
 
 pub(crate) fn check(sources: &Sources, metadata: &Metadata, report: &mut Report) {
     let root = &sources.root;
-    let base = root.join("crates/mm-core/src");
-    if !base.is_dir() || !root.join("crates/mm-core/Cargo.toml").is_file() {
+    let base = root.join("crates/rv-core/src");
+    if !base.is_dir() || !root.join("crates/rv-core/Cargo.toml").is_file() {
         return;
     }
     let foreign = foreign_dependencies(&metadata.cargo);
     if foreign.is_empty() {
         return;
     }
-    let files = match sources.production("crates/mm-core/src") {
+    let files = match sources.production("crates/rv-core/src") {
         Ok(files) => files,
         Err(err) => {
             report.errors.push(err.to_owned());
@@ -185,7 +185,7 @@ mod tests {
             .parent()
             .expect("workspace root");
         let metadata = Metadata {
-            cargo: json!({"packages": [{"name": "mm-core", "dependencies": [
+            cargo: json!({"packages": [{"name": "rv-core", "dependencies": [
                 {"name": "serde"}, {"name": "serde_json"}, {"name": "thiserror"},
                 {"name": "rusqlite"}
             ]}]}),
@@ -211,22 +211,22 @@ mod tests {
                      pub use agent::*;\n\
                      // pub use rusqlite::Connection;\n";
         assert!(
-            report_for("crates/mm-core/src/lib.rs", clean)
+            report_for("crates/rv-core/src/lib.rs", clean)
                 .errors
                 .is_empty()
         );
         let source = "pub use rusqlite::Connection;\n";
-        let report = report_for("crates/mm-core/src/lib.rs", source);
+        let report = report_for("crates/rv-core/src/lib.rs", source);
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
         assert!(report.errors[0].contains("lib.rs:1:"));
         assert!(report.errors[0].contains("rusqlite"));
         assert!(
-            report_for("crates/mm-core/src/lib.rs", "pub use crate::wire::*;\n")
+            report_for("crates/rv-core/src/lib.rs", "pub use crate::wire::*;\n")
                 .errors
                 .is_empty()
         );
         assert!(
-            report_for("crates/mm-core/src/tests/fixture.rs", source)
+            report_for("crates/rv-core/src/tests/fixture.rs", source)
                 .errors
                 .is_empty()
         );
@@ -243,7 +243,7 @@ mod tests {
             "pub type Probe = rusqlite::Connection;",
             "pub const PROBE: rusqlite::Connection = make();",
         ] {
-            let report = report_for("crates/mm-core/src/lib.rs", &format!("// header\n{item}\n"));
+            let report = report_for("crates/rv-core/src/lib.rs", &format!("// header\n{item}\n"));
             assert_eq!(report.errors.len(), 1, "{item}: {:?}", report.errors);
             assert!(report.errors[0].contains("lib.rs:2:"));
             assert!(report.errors[0].contains("rusqlite"));
@@ -266,7 +266,7 @@ mod tests {
             "pub fn unrelated() -> another_crate::Type;",
         ] {
             assert!(
-                report_for("crates/mm-core/src/lib.rs", item)
+                report_for("crates/rv-core/src/lib.rs", item)
                     .errors
                     .is_empty(),
                 "{item}"
@@ -280,7 +280,7 @@ mod tests {
         ] {
             assert!(
                 report_for(
-                    &format!("crates/mm-core/src/{name}"),
+                    &format!("crates/rv-core/src/{name}"),
                     "pub use rusqlite::Connection;"
                 )
                 .errors
@@ -288,7 +288,7 @@ mod tests {
             );
         }
         assert!(
-            report_for("crates/mm-db/src/lib.rs", "pub use rusqlite::Connection;")
+            report_for("crates/rv-db/src/lib.rs", "pub use rusqlite::Connection;")
                 .errors
                 .is_empty()
         );
@@ -306,7 +306,7 @@ mod tests {
             "pub const fn probe<const N: usize = { 2 }>()\n -> rusqlite::Connection { make() }",
             "pub fn probe() {\nlet _ = rusqlite::Connection::open(); }",
         ] {
-            let report = report_for("crates/mm-core/src/lib.rs", source);
+            let report = report_for("crates/rv-core/src/lib.rs", source);
             assert_eq!(report.errors.len(), 1, "{source}: {:?}", report.errors);
             assert!(
                 report.errors[0].contains("lib.rs:2:"),
@@ -319,14 +319,14 @@ mod tests {
     #[test]
     fn dependencies_include_all_kinds_renames_and_rust_path_spelling() {
         let metadata = json!({"packages": [
-            {"name": "mm-core", "dependencies": [
+            {"name": "rv-core", "dependencies": [
                 {"name": "serde", "rename": "serialization"},
                 {"name": "serde_json"}, {"name": "thiserror"},
                 {"name": "foreign-crate", "kind": null, "rename": "foreign_alias"},
                 {"name": "dev-dep", "kind": "dev"},
                 {"name": "build-dep", "kind": "build"}
             ]},
-            {"name": "mm-db", "dependencies": [{"name": "unrelated"}]}
+            {"name": "rv-db", "dependencies": [{"name": "unrelated"}]}
         ]});
         assert_eq!(
             foreign_dependencies(&metadata),

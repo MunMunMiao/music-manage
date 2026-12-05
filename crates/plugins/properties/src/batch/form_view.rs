@@ -1,10 +1,10 @@
 //! Field and cover sections of the batch editor form.
-use mm_ui_kit::components::{CoverArt, CoverSize, MonoButton, compact_select};
+use rv_ui_kit::components::{CoverArt, CoverSize, MonoButton, compact_select};
 
 use super::*;
 use crate::view_mode;
-use mm_plugin_api::pane::form_grid_cols;
-use mm_ui_kit::theme::metrics;
+use rv_plugin_api::pane::form_grid_cols;
+use rv_ui_kit::theme::metrics;
 
 /// Label column of the batch-edit form, and the cover thumbnail beside its cover field.
 const FIELD_LABEL_W: gpui_kit::Pixels = px(88.);
@@ -15,7 +15,7 @@ impl BatchView {
         &self,
         tab_id: &str,
         sub: BatchSubTab,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         validation: Option<String>,
         width: f32,
         cx: &mut Context<Self>,
@@ -148,7 +148,7 @@ impl BatchView {
         key: &'static str,
         current: FieldMode,
         label: &str,
-        theme: &mm_ui_kit::theme::MonoTheme,
+        theme: &rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
         let pane = cx.entity().downgrade();
@@ -187,7 +187,7 @@ impl BatchView {
     fn render_fields(
         &self,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let mut list = div().flex().flex_col().gap_1();
@@ -232,7 +232,7 @@ impl BatchView {
     fn render_cover(
         &self,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let sample = self
@@ -483,7 +483,7 @@ pub(super) fn toggle_line(
     id: String,
     label: String,
     on: bool,
-    _theme: mm_ui_kit::theme::MonoTheme,
+    _theme: rv_ui_kit::theme::MonoTheme,
     _cx: &App,
     toggle: impl Fn(&mut BatchView, &mut Context<BatchView>) + 'static,
 ) -> Checkbox {

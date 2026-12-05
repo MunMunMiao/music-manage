@@ -18,13 +18,13 @@
 )]
 
 use gpui_kit::{App, Pixels, SharedString};
-use mm_media::lyrics::{
+use rv_media::lyrics::{
     LoadedLyrics, LrcDocument, LyricsKind, bake_offset_ms, format_lrc, format_plain_text,
     parse_lyrics, sort_lines_by_time, strip_timestamps,
 };
-use mm_plugin_api::PluginHost;
-use mm_plugin_api::tab_store::{existing_tab_store, tab_store};
-use mm_ui_kit::theme::metrics;
+use rv_plugin_api::PluginHost;
+use rv_plugin_api::tab_store::{existing_tab_store, tab_store};
+use rv_ui_kit::theme::metrics;
 use serde::{Deserialize, Serialize};
 
 /// The plugin id shared by menus, events, and the settings row.
@@ -174,8 +174,8 @@ impl Default for LyricsTabState {
 
 impl LyricsTabState {
     /// Decodes a tab record, falling back to defaults for old or corrupt state.
-    pub(crate) fn from_record(record: &mm_core::TabRecord) -> Self {
-        mm_plugin_api::decode_state(&record.state)
+    pub(crate) fn from_record(record: &rv_core::TabRecord) -> Self {
+        rv_plugin_api::decode_state(&record.state)
     }
 
     /// Clamps configuration and pins `follow` off for a fixed subject.
@@ -362,7 +362,7 @@ pub(crate) fn clear_tab_dirty(tab_id: &str, cx: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_media::lyrics::LyricsSourceKind;
+    use rv_media::lyrics::LyricsSourceKind;
 
     fn loaded(kind: LyricsKind, text: &str) -> LoadedLyrics {
         LoadedLyrics {

@@ -103,7 +103,7 @@ fn constructions(stream: TokenStream, paths: &BTreeSet<Vec<String>>, lines: &mut
     }
 }
 
-/// `AppService` engine handles. They are `pub` only with `mm-app/test-support`, which a
+/// `AppService` engine handles. They are `pub` only with `rv-app/test-support`, which a
 /// workspace test or `--all-targets` build unifies into the UI's own build, so the compiler
 /// alone cannot keep production UI off them (`docs/project-decisions.md` #30).
 const ENGINE_HANDLES: &[&str] = &[
@@ -161,7 +161,7 @@ pub(crate) fn check(sources: &Sources, report: &mut Report) {
         constructions(tokens, &paths, &mut lines);
         for line in lines {
             report.error(root, path, line,
-                "`std::process::Command` construction is forbidden in production UI; delegate process work through mm-app to the appropriate engine");
+                "`std::process::Command` construction is forbidden in production UI; delegate process work through rv-app to the appropriate engine");
         }
         let mut calls = Vec::new();
         engine_handle_calls(source.production_tokens(), &mut calls);
@@ -215,7 +215,7 @@ mod tests {
             ("use std::process::*;", "Command"),
         ] {
             let report = report_for(
-                "crates/mm-ui/src/pane.rs",
+                "crates/rv-ui/src/pane.rs",
                 &format!("{imports}\nfn bad() {{ {constructor}::new(\"ffprobe\"); }}\n"),
             );
             assert_eq!(report.errors.len(), 1, "{imports}: {:?}", report.errors);
@@ -237,12 +237,12 @@ mod tests {
             "test_support.rs",
         ] {
             assert!(
-                report_for(&format!("crates/mm-ui/src/{name}"), spawn)
+                report_for(&format!("crates/rv-ui/src/{name}"), spawn)
                     .errors
                     .is_empty()
             );
         }
-        for engine in ["mm-audio", "mm-media", "mm-ai", "mm-taglib"] {
+        for engine in ["rv-audio", "rv-media", "rv-ai", "rv-taglib"] {
             assert!(
                 report_for(&format!("crates/{engine}/src/lib.rs"), spawn)
                     .errors
@@ -258,15 +258,15 @@ mod tests {
              #[cfg(test)]\n{spawn}"
         );
         assert!(
-            report_for("crates/mm-ui/src/pane.rs", &clean)
+            report_for("crates/rv-ui/src/pane.rs", &clean)
                 .errors
                 .is_empty()
         );
         let mixed = format!("#[cfg(test)]\nmod tests {{\n{spawn}}}\n{spawn}");
-        let report = report_for("crates/mm-ui/src/pane.rs", &mixed);
+        let report = report_for("crates/rv-ui/src/pane.rs", &mixed);
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
         assert!(report.errors[0].contains("pane.rs:5:"));
-        let report = report_for("crates/mm-ui-kit/src/components/bad.rs", spawn);
+        let report = report_for("crates/rv-ui-kit/src/components/bad.rs", spawn);
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
         assert!(report.errors[0].contains("components/bad.rs:1:"));
     }
@@ -279,14 +279,14 @@ mod tests {
             "use std::process::Command; fn view() { gpui_kit::component::command::Command::new(\"palette\"); }",
         ] {
             assert!(
-                report_for("crates/mm-ui/src/pane.rs", source)
+                report_for("crates/rv-ui/src/pane.rs", source)
                     .errors
                     .is_empty(),
                 "{source}"
             );
         }
         let report = report_for(
-            "crates/mm-ui/src/pane.rs",
+            "crates/rv-ui/src/pane.rs",
             "#[cfg(test)] fn fixture() {} fn live() { Some(::std::process::Command::new(\"ffmpeg\")); }",
         );
         assert_eq!(report.errors.len(), 1);
@@ -296,7 +296,7 @@ mod tests {
     #[test]
     fn engine_handle_calls_are_forbidden_in_production_ui_only() {
         let call = "fn bad(app: &AppService) {\n    app.repo().list_worklists();\n    app.transport().stop();\n}\n";
-        let report = report_for("crates/mm-ui/src/pane.rs", call);
+        let report = report_for("crates/rv-ui/src/pane.rs", call);
         assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
         assert!(
             report.errors[0].contains("pane.rs:2:"),
@@ -313,25 +313,25 @@ mod tests {
             "fn bad(state: &State) { let _ = state.app().persistence(); }",
         ] {
             assert_eq!(
-                report_for("crates/mm-ui/src/pane.rs", nested).errors.len(),
+                report_for("crates/rv-ui/src/pane.rs", nested).errors.len(),
                 1,
                 "{nested}"
             );
         }
         for allowed in [
-            ("crates/mm-ui/src/tests.rs", call),
-            ("crates/mm-ui/src/library/tests.rs", call),
-            ("crates/mm-ui/src/test_support.rs", call),
+            ("crates/rv-ui/src/tests.rs", call),
+            ("crates/rv-ui/src/library/tests.rs", call),
+            ("crates/rv-ui/src/test_support.rs", call),
             (
-                "crates/mm-ui/src/pane.rs",
+                "crates/rv-ui/src/pane.rs",
                 "#[cfg(test)]\nfn fixture(app: &AppService) { app.db(); }\n",
             ),
             // Fields, calls with arguments and other names are not handle calls.
             (
-                "crates/mm-ui/src/pane.rs",
+                "crates/rv-ui/src/pane.rs",
                 "fn ok(s: &S) { s.db; s.repo(1); s.repository(); db(); }",
             ),
-            ("crates/mm-app/src/service.rs", call),
+            ("crates/rv-app/src/service.rs", call),
         ] {
             assert!(
                 report_for(allowed.0, allowed.1).errors.is_empty(),
@@ -348,7 +348,7 @@ mod tests {
             "fn view() { loop { break 'outer ::std::process::Command::new(\"ffmpeg\"); } }",
             "fn view() { match ::std::process::Command::new(\"ffmpeg\") { _ => () } }",
         ] {
-            let report = report_for("crates/mm-ui/src/pane.rs", source);
+            let report = report_for("crates/rv-ui/src/pane.rs", source);
             assert_eq!(report.errors.len(), 1, "{source}: {:?}", report.errors);
             assert!(report.errors[0].contains("pane.rs:1:"));
         }

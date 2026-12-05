@@ -20,7 +20,7 @@ pub(super) fn list_pane(
                 .flex_shrink_0()
                 .border_b(px(1.))
                 .border_color(theme.border)
-                .child(mm_plugin_api::settings::settings_list_intro(
+                .child(rv_plugin_api::settings::settings_list_intro(
                     "mcp",
                     text("mcp.description"),
                     text("mcp.add"),
@@ -111,8 +111,8 @@ pub(super) fn list_pane(
                 text,
             ));
         rows.push(
-            mm_plugin_api::settings::settings_entity_row(
-                mm_plugin_api::settings::EntityRow {
+            rv_plugin_api::settings::settings_entity_row(
+                rv_plugin_api::settings::EntityRow {
                     id: format!("mcp-server-row-{id}").into(),
                     title: server.name.clone().into(),
                     subtitle: server.url.clone().into(),

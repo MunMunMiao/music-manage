@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::{AnyView, App, AppContext, Pixels, SharedString, Window, px, size};
-use mm_core::{DockZoneId, SPACE_32, TabRecord, dedup_ids};
-use mm_plugin_api::{
+use rv_core::{DockZoneId, SPACE_32, TabRecord, dedup_ids};
+use rv_plugin_api::{
     CommandContribution, Invocation, MenuContribution, MenuGroup, MenuItemAction, NewTab, Plugin,
     PluginCategory, PluginHost, PluginManifest, decode_state, encode_state, track_set_key,
 };
@@ -132,7 +132,7 @@ impl Plugin for CoverViewer {
 }
 
 fn gallery_title(host: &PluginHost, count: usize, cx: &App) -> String {
-    mm_i18n::t_args(
+    rv_i18n::t_args(
         host.services().locale(cx),
         "coverViewer.tab.count",
         &[("count", &count.to_string())],
@@ -142,7 +142,7 @@ fn gallery_title(host: &PluginHost, count: usize, cx: &App) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_plugin_api::{MenuContext, decode_state};
+    use rv_plugin_api::{MenuContext, decode_state};
 
     #[test]
     fn default_state_fits_and_round_trips_selection_and_transform() {

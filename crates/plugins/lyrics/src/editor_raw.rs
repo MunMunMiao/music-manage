@@ -8,13 +8,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Entity, IntoElement, ParentElement, SharedString, Styled, Window, div, px,
 };
-use mm_media::lyrics::{LyricsSaveBlockReason, LyricsWritePlan};
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::{
+use rv_media::lyrics::{LyricsSaveBlockReason, LyricsWritePlan};
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::{
     AlertBanner, AlertTone, BadgeVariant, MonoButton, MonoButtonSize, MonoButtonVariant,
     StatusBadge,
 };
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 /// Keeps the editor usable when the dock pane is short.
 const TEXTAREA_MIN_H: gpui_kit::Pixels = px(120.);
@@ -101,7 +101,7 @@ pub(crate) fn render_text_editor(
         );
     }
 
-    let mono = mm_ui_kit::theme::mono_font_family(cx);
+    let mono = rv_ui_kit::theme::mono_font_family(cx);
     div()
         .id("lyrics-text-editor")
         .size_full()

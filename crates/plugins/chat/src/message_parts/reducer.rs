@@ -106,7 +106,7 @@ impl StreamReducer {
     pub(crate) fn post_compaction_tokens(&self) -> i64 {
         self.post_compaction_text
             .as_deref()
-            .map_or(0, mm_ai::estimate_text_tokens_cjk)
+            .map_or(0, rv_ai::estimate_text_tokens_cjk)
     }
 
     pub(crate) fn keep_receipts_from(&mut self, message: &ChatMessage) {
@@ -175,10 +175,10 @@ impl StreamReducer {
         not(feature = "test-support"),
         expect(unreachable_pub, reason = "Exposed to chat integration tests")
     )]
-    pub fn apply_end(&mut self, error: Option<&mm_core::RpcErrorPayload>) {
+    pub fn apply_end(&mut self, error: Option<&rv_core::RpcErrorPayload>) {
         if let Some(error) = error {
             self.usage = None;
-            self.outcome = Some(if error.code == mm_core::RpcErrorCode::Cancelled {
+            self.outcome = Some(if error.code == rv_core::RpcErrorCode::Cancelled {
                 RunOutcome::Cancelled
             } else {
                 RunOutcome::Failed

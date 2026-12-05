@@ -2,7 +2,7 @@
 //! AI chat tab.
 //!
 //! `ChatView` is the dock pane for one chat tab. It loads providers,
-//! skills, conversations, and messages through [`mm_app::AppService`], and folds
+//! skills, conversations, and messages through [`rv_app::AppService`], and folds
 //! live `AgentStreamWireEvent`s into the transcript.
 
 mod code_block;
@@ -64,24 +64,24 @@ use message_parts::{
     ChatMessage, EditReceiptInfo, MessagePart, RunOutcome, StreamReducer, ToolCallState,
     estimate_context_tokens, plain_assistant_text,
 };
-use mm_app::AppService;
+use rv_app::AppService;
 
-use mm_core::{
+use model_effort::clamped_effort;
+use runs::{LocalRun, StreamNote, friendly_code, reducer_error};
+use rv_core::{
     AgentCompactResult, AgentMessageRow, AgentMessagesPage, AgentStreamStartParams,
     AgentStreamWireEvent, ConversationIdParams, ConversationSummary, ConversationsListParams,
     CreateConversationInput, DockZoneId, EditBatchDiff, McpConnectionState, McpServerStatus,
     MessagesListParams, ProviderSummary, RenameConversationParams, SkillSummary,
     TrackWorklistsParams, UndoBatchParams,
 };
-use mm_plugin_api::tasks::{spawn_blocking, spawn_task};
-use mm_plugin_api::{
+use rv_plugin_api::tasks::{spawn_blocking, spawn_task};
+use rv_plugin_api::{
     CommandContribution, DEFAULT_MIN_SIZE, HostEvent, Invocation, NewTab, Plugin, PluginCategory,
     PluginHost, PluginManifest, SettingsPageContribution, SettingsSearchContribution, encode_state,
 };
-use mm_ui_kit::components::ToastTone;
-use mm_ui_kit::theme::{MonoTheme, metrics};
-use model_effort::clamped_effort;
-use runs::{LocalRun, StreamNote, friendly_code, reducer_error};
+use rv_ui_kit::components::ToastTone;
+use rv_ui_kit::theme::{MonoTheme, metrics};
 use serde_json::Value;
 use tab_state::{CHAT_PLUGIN, ChatTabState};
 use transcript_actions::move_trace_disclosure;

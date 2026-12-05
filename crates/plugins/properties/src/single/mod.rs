@@ -15,22 +15,22 @@ use gpui_kit::{
     App, ClipboardItem, Context, Entity, ExternalPaths, FocusHandle, IntoElement, ParentElement,
     Render, SharedString, Styled, Subscription, Window, div, px,
 };
-use mm_core::js_trim;
-use mm_core::{
+use rv_core::js_trim;
+use rv_core::{
     CoverEdit, EditSource, FieldAction, SetCoverInput, TrackDetail, TrackIdParams, TrackIdsParams,
     UndoBatchParams, UpdateTagsInput,
 };
-use mm_plugin_api::pane::{
+use rv_plugin_api::pane::{
     dock_segmented_tabs, form_grid_cols, fresh_input, grid_cell, observed_text, pane_shell,
     sync_input, watch_input,
 };
-use mm_plugin_api::tab_store::{TabStore, existing_tab_store, tab_store};
-use mm_plugin_api::tasks::spawn_blocking;
-use mm_plugin_api::{HostEvent, PluginHost};
-use mm_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
-use mm_ui_kit::components::empty_state::EmptyState;
-use mm_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
-use mm_ui_kit::format::{format_bytes, format_duration};
+use rv_plugin_api::tab_store::{TabStore, existing_tab_store, tab_store};
+use rv_plugin_api::tasks::spawn_blocking;
+use rv_plugin_api::{HostEvent, PluginHost};
+use rv_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
+use rv_ui_kit::components::empty_state::EmptyState;
+use rv_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
+use rv_ui_kit::format::{format_bytes, format_duration};
 use uuid::Uuid;
 
 /// Label column of the single-track properties forms (common and all-tags views).

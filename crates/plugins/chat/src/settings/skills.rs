@@ -7,7 +7,7 @@ mod list;
 
 use detail::preview;
 use list::list_pane;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 use std::path::Path;
 
@@ -23,20 +23,20 @@ use gpui_kit::{
     AnyElement, App, Entity, FocusHandle, IntoElement, Role, SharedString, TextStyleRefinement,
     Window, div, px,
 };
-use mm_app::AppService;
-use mm_core::{
+use rv_app::AppService;
+use rv_core::{
     InstallSkillParams, Locale, NameParams, RpcErrorPayload, SetSkillEnabledParams, SkillDetail,
     SkillSourceKind, SkillSummary,
 };
-use mm_i18n::t;
-use mm_plugin_api::PluginHost;
-use mm_plugin_api::tasks::{spawn_blocking, spawn_task};
-use mm_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
-use mm_ui_kit::components::empty_state::EmptyDensity;
-use mm_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
-use mm_ui_kit::theme::{MonoTheme, mono_font_family};
+use rv_i18n::t;
+use rv_plugin_api::PluginHost;
+use rv_plugin_api::tasks::{spawn_blocking, spawn_task};
+use rv_ui_kit::components::badges::{AlertBanner, AlertTone, BadgeVariant, StatusBadge};
+use rv_ui_kit::components::empty_state::EmptyDensity;
+use rv_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
+use rv_ui_kit::theme::{MonoTheme, mono_font_family};
 
-use mm_plugin_api::settings::{retry_banner, segmented_tabs_control, settings_empty_state};
+use rv_plugin_api::settings::{retry_banner, segmented_tabs_control, settings_empty_state};
 
 /// Source filter for the skills list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -330,7 +330,7 @@ pub(super) fn render(
     let state = view.host.clone();
     let theme = state.services().theme(cx);
     let locale = state.services().locale(cx);
-    let text = move |key: &str| mm_i18n::t(locale, key).to_owned();
+    let text = move |key: &str| rv_i18n::t(locale, key).to_owned();
     let query = view.skills.search.read(cx).value().trim().to_lowercase();
     let filter = view.skills.filter;
     let native = state.services().native_dialogs_enabled(cx);

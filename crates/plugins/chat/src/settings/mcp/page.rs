@@ -2,8 +2,8 @@ use super::*;
 use crate::settings::{Navigation, focused_input, submit_on_enter};
 use gpui_kit::component::input::InputEvent;
 use gpui_kit::{Focusable, Render, Subscription};
-use mm_plugin_api::HostEvent;
-use mm_plugin_api::settings::{SettingsPageChrome, SettingsPageView};
+use rv_plugin_api::HostEvent;
+use rv_plugin_api::settings::{SettingsPageChrome, SettingsPageView};
 
 #[cfg_attr(
     not(feature = "test-support"),

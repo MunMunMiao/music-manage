@@ -3,8 +3,8 @@
 use gpui_kit::base::{LogicalStyledExt, TestSupportExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, SharedString, div, px};
-use mm_plugin_api::pane::{empty_mark, observed_text};
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_plugin_api::pane::{empty_mark, observed_text};
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 pub(crate) fn field(id: String, label: String, value: String, theme: MonoTheme, cx: &App) -> Div {
     let value = if value.is_empty() {

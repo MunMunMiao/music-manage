@@ -10,11 +10,11 @@ use gpui_kit::{
     AnyElement, Entity, EntityInputHandler, Focusable, IntoElement, Role, SharedString,
     StyleRefinement, div, px,
 };
-use mm_ui_kit::components::{
+use rv_ui_kit::components::{
     AnchoredPopover, BadgeVariant, InlineConfirm, MonoButton, MonoButtonVariant, MonoMenuRow,
     StatusBadge, mono_menu_section_label, mono_menu_separator, move_menu_focus,
 };
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 /// Tallest the conversation history menu may grow before it scrolls.
 const HISTORY_MENU_MAX_HEIGHT: gpui_kit::Pixels = px(320.);
@@ -28,7 +28,7 @@ pub(super) fn history_trigger(
     pane: &ChatView,
     title: &str,
     history_label: &str,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     window: &mut gpui_kit::Window,
     cx: &mut Context<ChatView>,
 ) -> AnyElement {
@@ -125,7 +125,7 @@ pub(super) fn history_trigger(
 fn project_badge(
     id: SharedString,
     label: String,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
 ) -> AnyElement {
     div()
         .flex_shrink_0()
@@ -136,7 +136,7 @@ fn project_badge(
 
 fn history_menu_body(
     pane: &ChatView,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     cx: &mut Context<ChatView>,
 ) -> AnyElement {
     let mut content = div()
@@ -168,7 +168,7 @@ fn history_menu_body(
 
 fn history_items<E: ParentElement>(
     pane: &ChatView,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     mut menu: E,
     cx: &mut Context<ChatView>,
 ) -> E {
@@ -311,7 +311,7 @@ fn history_items<E: ParentElement>(
 
 fn delete_confirmation(
     pane: &ChatView,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     cx: &mut Context<ChatView>,
 ) -> AnyElement {
     InlineConfirm::new(
@@ -341,7 +341,7 @@ fn delete_confirmation(
 pub(super) fn rename_form(
     pane: &ChatView,
     rename: &Entity<InputState>,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     cx: &mut Context<ChatView>,
 ) -> AnyElement {
     let save = pane.t(

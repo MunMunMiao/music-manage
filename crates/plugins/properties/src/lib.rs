@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::{AnyView, App, AppContext, SharedString, Window};
-use mm_core::{DockZoneId, TabRecord, TrackIdsParams};
-use mm_plugin_api::{
+use rv_core::{DockZoneId, TabRecord, TrackIdsParams};
+use rv_plugin_api::{
     CommandContribution, DEFAULT_MIN_SIZE, Invocation, MenuContribution, MenuGroup, MenuItemAction,
     NativeMenuSlot, NewTab, Plugin, PluginCategory, PluginHost, PluginManifest, Shortcut,
     encode_state, track_set_key,

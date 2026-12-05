@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Fast repository-wide anti-drift guardrails for music-manage.
+# Fast repository-wide anti-drift guardrails for reelvox.
 #
 # Default mode (warm runs <5s; compiles the small xtask runner on first use):
 #   1. Strict downward crate DAG & GPUI/core isolation (`cargo metadata --no-deps`)
-#   2. `#![forbid(unsafe_code)]` & zero-unsafe boundary outside `crates/mm-taglib`
-#   3. GPUI `.test_support()` before `.track_focus()` & 1200-line `mm-ui` module limit
+#   2. `#![forbid(unsafe_code)]` & zero-unsafe boundary outside `crates/rv-taglib`
+#   3. GPUI `.test_support()` before `.track_focus()` & 1200-line `rv-ui` module limit
 #   4. 10-locale key & `{placeholder}` parity and unique area ownership across `messages/parts/` and `crates/plugins/<id>/messages/`
-#   5. Component-first UI architecture (`gpui-kit` + `mm_ui_kit::components` boundary)
+#   5. Component-first UI architecture (`gpui-kit` + `rv_ui_kit::components` boundary)
 #   6. Toolchain & MSRV Parity (`rust-toolchain.toml`, workspace manifests, CI pins)
-#   7. Process Spawn Boundary (no production `std::process::Command` in `mm-ui`)
-#   8. Contract Surface (no foreign dependency re-exports in `mm-core`)
-#   9. Design Tokens (no raw type sizes, size/spacing `px(...)` literals or colours in `mm-ui`)
+#   7. Process Spawn Boundary (no production `std::process::Command` in `rv-ui`)
+#   8. Contract Surface (no foreign dependency re-exports in `rv-core`)
+#   9. Design Tokens (no raw type sizes, size/spacing `px(...)` literals or colours in `rv-ui`)
 #   plus `cargo fmt --check` and `actionlint` over `.github/workflows/`.
 #
 # Flags:
 #   --lint       Also run strict `cargo clippy` in every configuration the gates use (all targets, shipping
-#                lib+bins, `mm-ui` `gpui-fast`/`test-support` and `gpui-pre` `devtools`/`test-support`, and the
+#                lib+bins, `rv-ui` `gpui-fast`/`test-support` and `gpui-pre` `devtools`/`test-support`, and the
 #                Windows target from a macOS/Linux host) plus `cargo machete`. The pre-push hook runs this.
 #   --full       `--lint`, then `cargo deny`, nextest + doctests (cargo test fallback), offscreen GPU rendering
 #                tests (except Windows), `cargo doc`, and FFmpeg script checks.
@@ -36,7 +36,7 @@ Default: fast structural checks (Rules 1-9), cargo fmt --check and actionlint.
 
 Options:
   --lint       Also run strict cargo clippy in every gate configuration (all targets, shipping lib+bins,
-               mm-ui gpui-fast/test-support & gpui-pre devtools/test-support, Windows target from macOS/Linux)
+               rv-ui gpui-fast/test-support & gpui-pre devtools/test-support, Windows target from macOS/Linux)
                and cargo machete. Run by the pre-push hook.
   --full       --lint, then cargo deny, nextest + doctests (cargo test fallback), offscreen GPU rendering
                tests (except Windows), rustdoc (-D warnings), and FFmpeg script tests.
@@ -130,13 +130,13 @@ export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
 export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-0}"
 export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
 
-if [ -n "${MM_XTASK_BIN:-}" ] && [ -x "${MM_XTASK_BIN}" ]; then
-  "$MM_XTASK_BIN" guardrails
+if [ -n "${RV_XTASK_BIN:-}" ] && [ -x "${RV_XTASK_BIN}" ]; then
+  "$RV_XTASK_BIN" guardrails
 else
   cargo run -q -p xtask -- guardrails
 fi
 if [ "$SELFTEST" -eq 1 ]; then
-  if [ -n "${MM_XTASK_BIN:-}" ] && [ -x "${MM_XTASK_BIN}" ]; then
+  if [ -n "${RV_XTASK_BIN:-}" ] && [ -x "${RV_XTASK_BIN}" ]; then
     printf '[ok] Rust self-tests are covered by the separate test step.\n'
   else
     cargo test -q -p xtask
@@ -165,14 +165,14 @@ if [ "$LINT" -eq 1 ]; then
   echo "==> [lint 2/5] Running strict Clippy on shipping targets (lib + bins, no dev features)"
   cargo clippy --workspace --lib --bins -- "${LINT_FLAGS[@]}"
 
-  if grep -Eq '^[[:space:]]*test-support[[:space:]]*=' crates/mm-ui/Cargo.toml; then
-    echo "==> [lint 3/5] Running mm-ui Clippy (default gpui-fast + test-support)"
-    cargo clippy -p mm-ui --all-targets --features test-support -- "${LINT_FLAGS[@]}"
-    echo "==> [lint 3/5] Running mm-ui Clippy (--no-default-features --features devtools,test-support)"
-    cargo clippy -p mm-ui --all-targets --no-default-features --features devtools,test-support -- "${LINT_FLAGS[@]}"
+  if grep -Eq '^[[:space:]]*test-support[[:space:]]*=' crates/rv-ui/Cargo.toml; then
+    echo "==> [lint 3/5] Running rv-ui Clippy (default gpui-fast + test-support)"
+    cargo clippy -p rv-ui --all-targets --features test-support -- "${LINT_FLAGS[@]}"
+    echo "==> [lint 3/5] Running rv-ui Clippy (--no-default-features --features devtools,test-support)"
+    cargo clippy -p rv-ui --all-targets --no-default-features --features devtools,test-support -- "${LINT_FLAGS[@]}"
   else
-    echo "==> [lint 3/5] Running mm-ui Clippy (--no-default-features --features devtools)"
-    cargo clippy -p mm-ui --all-targets --no-default-features --features devtools -- "${LINT_FLAGS[@]}"
+    echo "==> [lint 3/5] Running rv-ui Clippy (--no-default-features --features devtools)"
+    cargo clippy -p rv-ui --all-targets --no-default-features --features devtools -- "${LINT_FLAGS[@]}"
   fi
 
   # Windows-only code (`#[cfg(windows)]`) is invisible to a macOS or Linux build. CI lints it on a
@@ -208,12 +208,12 @@ if [ "$FULL" -eq 1 ]; then
     echo "==> [full 2/5] Running workspace tests with nextest (CI profile; rendering runs separately)"
     cargo nextest run --locked --workspace --profile ci -E 'not binary(=rendering)'
     echo "==> [full 2/5] Running plugin UI tests with nextest (CI profile)"
-    cargo nextest run --locked -p mm-ui --features test-support --profile ci -E 'binary(=plugins)'
+    cargo nextest run --locked -p rv-ui --features test-support --profile ci -E 'binary(=plugins)'
   else
     echo "==> [full 2/5] cargo-nextest is unavailable; falling back to cargo test --locked --workspace"
     cargo test --locked --workspace
     echo "==> [full 2/5] Running plugin UI tests serially without nextest test groups"
-    cargo test --locked -p mm-ui --features test-support --test plugins -- --test-threads=1
+    cargo test --locked -p rv-ui --features test-support --test plugins -- --test-threads=1
   fi
   echo "==> [full 2/5] Running workspace doctests"
   cargo test --locked --doc --workspace
@@ -222,7 +222,7 @@ if [ "$FULL" -eq 1 ]; then
     echo "==> [full 3/5] Skipping offscreen GPU rendering tests (no Windows headless renderer)"
   else
     echo "==> [full 3/5] Running offscreen GPU rendering pixel probes"
-    cargo test --locked -p mm-ui --features test-support --test rendering
+    cargo test --locked -p rv-ui --features test-support --test rendering
   fi
 
   echo "==> [full 4/5] Checking workspace rustdoc (-D warnings)"

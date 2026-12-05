@@ -10,9 +10,9 @@ mod write_output;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::time::Instant;
 
-use mm_ai::{StoredMessage, message_text};
-use mm_core::{AgentMessageRow, ChatTurnUsage, Locale, RunUsageAccumulator};
-use mm_i18n::{t, t_args};
+use rv_ai::{StoredMessage, message_text};
+use rv_core::{AgentMessageRow, ChatTurnUsage, Locale, RunUsageAccumulator};
+use rv_i18n::{t, t_args};
 use serde_json::{Map, Value};
 
 #[cfg_attr(
@@ -21,13 +21,13 @@ use serde_json::{Map, Value};
 )]
 pub use chunks::result_batch;
 use chunks::{apply_patch, settle_tools, tool_failure};
-pub(crate) use mm_ai::estimate_active_context_tokens as estimate_context_tokens;
 pub(crate) use reducer::PROVISIONAL_MESSAGE_ID;
 #[cfg_attr(
     not(feature = "test-support"),
     expect(unreachable_pub, reason = "Exposed to chat integration tests")
 )]
 pub use reducer::{RunOutcome, StreamReducer};
+pub(crate) use rv_ai::estimate_active_context_tokens as estimate_context_tokens;
 pub(crate) use stored::parse_stored;
 #[cfg_attr(
     not(feature = "test-support"),
@@ -42,8 +42,8 @@ pub(crate) use write_output::{format_json_text, parse_json_object};
 )]
 pub use write_output::{format_structured_write_summary, parse_batch_write_output};
 
-use mm_ai::COMPACTION_SUMMARY_PREFIX as COMPACTION_PREFIX;
-use mm_ai::tool_name;
+use rv_ai::COMPACTION_SUMMARY_PREFIX as COMPACTION_PREFIX;
+use rv_ai::tool_name;
 
 /// Whether `name` renders as a write receipt instead of a trace row.
 pub(crate) fn is_write_tool_name(name: &str) -> bool {
@@ -472,29 +472,29 @@ pub fn extract_tool_error_text(call: &ToolCallState) -> Option<String> {
 }
 
 /// Localized thinking-effort label.
-pub(crate) fn effort_label(locale: Locale, effort: mm_core::ReasoningEffort) -> String {
+pub(crate) fn effort_label(locale: Locale, effort: rv_core::ReasoningEffort) -> String {
     let key = match effort {
-        mm_core::ReasoningEffort::Off => "agent.effort.off",
-        mm_core::ReasoningEffort::Minimal => "agent.effort.minimal",
-        mm_core::ReasoningEffort::Low => "agent.effort.low",
-        mm_core::ReasoningEffort::Medium => "agent.effort.medium",
-        mm_core::ReasoningEffort::High => "agent.effort.high",
-        mm_core::ReasoningEffort::Xhigh => "agent.effort.xhigh",
-        mm_core::ReasoningEffort::Max => "agent.effort.max",
+        rv_core::ReasoningEffort::Off => "agent.effort.off",
+        rv_core::ReasoningEffort::Minimal => "agent.effort.minimal",
+        rv_core::ReasoningEffort::Low => "agent.effort.low",
+        rv_core::ReasoningEffort::Medium => "agent.effort.medium",
+        rv_core::ReasoningEffort::High => "agent.effort.high",
+        rv_core::ReasoningEffort::Xhigh => "agent.effort.xhigh",
+        rv_core::ReasoningEffort::Max => "agent.effort.max",
     };
     t(locale, key).to_owned()
 }
 
 /// Localized thinking-effort description.
-pub(crate) fn effort_description(locale: Locale, effort: mm_core::ReasoningEffort) -> String {
+pub(crate) fn effort_description(locale: Locale, effort: rv_core::ReasoningEffort) -> String {
     let key = match effort {
-        mm_core::ReasoningEffort::Off => "agent.effort.desc.off",
-        mm_core::ReasoningEffort::Minimal => "agent.effort.desc.minimal",
-        mm_core::ReasoningEffort::Low => "agent.effort.desc.low",
-        mm_core::ReasoningEffort::Medium => "agent.effort.desc.medium",
-        mm_core::ReasoningEffort::High => "agent.effort.desc.high",
-        mm_core::ReasoningEffort::Xhigh => "agent.effort.desc.xhigh",
-        mm_core::ReasoningEffort::Max => "agent.effort.desc.max",
+        rv_core::ReasoningEffort::Off => "agent.effort.desc.off",
+        rv_core::ReasoningEffort::Minimal => "agent.effort.desc.minimal",
+        rv_core::ReasoningEffort::Low => "agent.effort.desc.low",
+        rv_core::ReasoningEffort::Medium => "agent.effort.desc.medium",
+        rv_core::ReasoningEffort::High => "agent.effort.desc.high",
+        rv_core::ReasoningEffort::Xhigh => "agent.effort.desc.xhigh",
+        rv_core::ReasoningEffort::Max => "agent.effort.desc.max",
     };
     t(locale, key).to_owned()
 }

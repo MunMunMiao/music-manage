@@ -75,7 +75,7 @@ pub(super) struct TranscriptSyncInputs<'a> {
     pub undo_busy: &'a HashSet<i64>,
     pub disclosure_rev: u64,
     pub diff_rev: u64,
-    pub locale: mm_core::Locale,
+    pub locale: rv_core::Locale,
     pub image_source_ptr: Option<usize>,
 }
 
@@ -90,7 +90,7 @@ struct SyncScalarKey {
     live_status: Option<String>,
     disclosure_rev: u64,
     diff_rev: u64,
-    locale: mm_core::Locale,
+    locale: rv_core::Locale,
     image_source_ptr: Option<usize>,
 }
 
@@ -449,7 +449,7 @@ impl ChatView {
             .markdown_image_source
             .as_ref()
             .map(|source| Arc::as_ptr(source) as *const () as usize);
-        let restored = mm_i18n::t(locale, "agent.restored.title").to_owned();
+        let restored = rv_i18n::t(locale, "agent.restored.title").to_owned();
         let running_conv = conversation_id.is_some_and(|id| self.running.contains(&id));
         let diff_state = &self.diff_state;
         let undone_batches = &self.undone_batches;

@@ -1,7 +1,7 @@
 //! Per-file transcode results and follow-up actions.
 use std::path::Path;
 
-use mm_core::TranscodeOutcomeStatus;
+use rv_core::TranscodeOutcomeStatus;
 
 use super::*;
 
@@ -11,7 +11,7 @@ impl TranscodeView {
         tab_id: &str,
         worklist_id: i64,
         result: &TranscodeTracksResult,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let summary = self.host.t_args(
@@ -73,7 +73,7 @@ impl TranscodeView {
                         div()
                             .min_w(px(0.))
                             .overflow_hidden()
-                            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                            .font_family(rv_ui_kit::theme::mono_font_family(cx))
                             .text_size(metrics::FONT_SIZE_2XS)
                             .child(observed_text(outcome.source_path.clone())),
                     )
@@ -81,7 +81,7 @@ impl TranscodeView {
                         div()
                             .min_w(px(0.))
                             .overflow_hidden()
-                            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                            .font_family(rv_ui_kit::theme::mono_font_family(cx))
                             .text_size(metrics::FONT_SIZE_2XS)
                             .child(observed_text(output.clone())),
                     )

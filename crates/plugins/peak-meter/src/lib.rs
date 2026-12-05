@@ -1,15 +1,15 @@
 #![forbid(unsafe_code)]
 //! Built-in real-time peak and RMS meter plugin.
 //!
-//! Each tab reads the lock-free `mm_audio::AudioTap` independently, so several peak meters can
+//! Each tab reads the lock-free `rv_audio::AudioTap` independently, so several peak meters can
 //! show different palettes, tap points, ranges and channel layouts side by side.
 
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::{AnyView, App, AppContext as _, Pixels, SharedString, Window, px, size};
-use mm_core::{DockZoneId, SPACE_32};
-use mm_plugin_api::{
+use rv_core::{DockZoneId, SPACE_32};
+use rv_plugin_api::{
     CommandContribution, Invocation, NewTab, Plugin, PluginCategory, PluginHost, PluginManifest,
     encode_state,
 };
@@ -92,7 +92,7 @@ pub mod test_support {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_plugin_api::{decode_state, encode_state};
+    use rv_plugin_api::{decode_state, encode_state};
 
     #[test]
     fn manifest_is_an_autonomous_analyzer_without_row_menu_or_settings() {

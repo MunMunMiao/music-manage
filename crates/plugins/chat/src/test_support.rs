@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 
 use gpui_kit::accesskit::{Node, NodeId, Role};
-use mm_core::SkillSummary;
+use rv_core::SkillSummary;
 
 #[cfg(feature = "test-support")]
 pub use crate::view::{ChatView, QueuedPrompt};
@@ -53,7 +53,7 @@ pub use crate::{
 #[cfg(feature = "test-support")]
 pub mod context_checkpoint {
     pub use crate::context_checkpoint::resolve_strategy;
-    pub use mm_ai::compaction_history_hash as source_hash;
+    pub use rv_ai::compaction_history_hash as source_hash;
 }
 
 #[cfg(feature = "test-support")]
@@ -62,7 +62,7 @@ pub const CONTEXT_METER_NAMESPACE: &str = crate::CONTEXT_METER_NAMESPACE;
 #[cfg(feature = "test-support")]
 pub mod message_parts {
     pub use crate::message_parts::*;
-    pub use mm_ai::estimate_active_context_tokens as estimate_context_tokens;
+    pub use rv_ai::estimate_active_context_tokens as estimate_context_tokens;
 }
 
 #[cfg(feature = "test-support")]

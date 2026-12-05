@@ -9,20 +9,20 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, IntoElement, Render, SharedString, Subscription, Window, div, px,
 };
-use mm_audio::analysis::{
+use rv_audio::analysis::{
     ChannelMode, FalloffSpeed, PeakHoldMode, PeakMeterEngine, channel_labels,
     extract_channel_frames,
 };
-use mm_audio::{AudioTap, AudioTapLease, AudioTapSnapshot, TapPoint};
-use mm_core::MeterPaletteChoice;
-use mm_plugin_api::realtime::{
+use rv_audio::{AudioTap, AudioTapLease, AudioTapSnapshot, TapPoint};
+use rv_core::MeterPaletteChoice;
+use rv_plugin_api::realtime::{
     analyzer_config_popover, analyzer_header, config_row, schedule_realtime_frame,
 };
-use mm_plugin_api::{HostEvent, PluginHost};
-use mm_ui_kit::components::{
+use rv_plugin_api::{HostEvent, PluginHost};
+use rv_ui_kit::components::{
     MonoButton, MonoButtonSize, MonoButtonVariant, PlotCanvas, compact_select_end,
 };
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 use crate::render::{MeterFrame, paint_meter};
 use crate::state::{MeterBarStyle, MeterOrientation, PeakMeterState};

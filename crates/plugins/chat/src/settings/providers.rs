@@ -1,6 +1,6 @@
 //! Providers workbench: list, presets, add form, and detail pane.
 
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 use std::collections::{BTreeMap, HashMap};
 
 use gpui_kit::FontWeight;
@@ -16,18 +16,18 @@ use gpui_kit::{
     AnyElement, App, Entity, FocusHandle, Focusable, IntoElement, Role, ScrollHandle, SharedString,
     Window, div, px,
 };
-use mm_core::{
+use rv_core::{
     CreateProviderInput, IdParams, Locale, ProviderKind, ProviderSummary, ReasoningEffort,
     RpcErrorCode, RpcErrorPayload, SetApiKeyParams, UpdateProviderInput,
 };
-use mm_i18n::t;
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::badges::{
+use rv_i18n::t;
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::badges::{
     AlertBanner, AlertTone, BadgeVariant, MonoTagChip, StatusBadge,
 };
-use mm_ui_kit::components::empty_state::EmptyDensity;
-use mm_ui_kit::components::{FieldLabel, MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
-use mm_ui_kit::theme::MonoTheme;
+use rv_ui_kit::components::empty_state::EmptyDensity;
+use rv_ui_kit::components::{FieldLabel, MonoButton, MonoButtonSize, MonoButtonVariant, ToastTone};
+use rv_ui_kit::theme::MonoTheme;
 use serde_json::{Value, json};
 
 /// Width of the provider list pane.
@@ -47,7 +47,7 @@ use super::provider_helpers::{
     format_provider_error, key_badge_key, kind_label, model_count_label, model_suggestions,
     pick_api_dialect, reasoning_preview, supports_api_dialect, validate_base_url_input,
 };
-use mm_plugin_api::settings::{
+use rv_plugin_api::settings::{
     EntityRow, entity_id_suffix, retry_banner, segmented_tabs_control, settings_empty_state,
     settings_entity_row, settings_loading_row,
 };
@@ -357,7 +357,7 @@ pub(super) fn render(
     let state = view.host.clone();
     let theme = state.services().theme(cx);
     let locale = state.services().locale(cx);
-    let text = move |key: &str| mm_i18n::t(locale, key).to_owned();
+    let text = move |key: &str| rv_i18n::t(locale, key).to_owned();
     let detail = view.providers.adding || view.providers.selected.is_some();
     div()
         .id("providers-workbench")
@@ -387,7 +387,7 @@ fn list_pane(
     let mut children: Vec<AnyElement> = Vec::new();
     if view.providers.selected.is_none() && !view.providers.adding {
         children.push(
-            mm_plugin_api::settings::settings_list_intro(
+            rv_plugin_api::settings::settings_list_intro(
                 "providers",
                 text("providers.description"),
                 text("providers.form.addTitle"),

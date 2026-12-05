@@ -11,8 +11,8 @@ use std::sync::{Arc, Mutex};
 use gpui_kit::SharedString;
 use gpui_kit::base::text::{MarkdownExtensions, editor_host::parse_markdown};
 use gpui_kit::component::text::markdown_ast::Node;
-use mm_app::is_safe_external_url;
-use mm_core::ChatTurnUsage;
+use rv_app::is_safe_external_url;
+use rv_core::ChatTurnUsage;
 
 use super::ConversationView;
 use super::message_parts::{

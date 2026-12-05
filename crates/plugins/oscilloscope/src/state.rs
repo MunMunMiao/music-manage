@@ -1,8 +1,8 @@
 //! Per-tab oscilloscope configuration stored in the tab record.
 
-use mm_audio::TapPoint;
-use mm_audio::analysis::{ChannelMode, TrailLevel, TriggerMode};
-use mm_core::MeterPaletteChoice;
+use rv_audio::TapPoint;
+use rv_audio::analysis::{ChannelMode, TrailLevel, TriggerMode};
+use rv_core::MeterPaletteChoice;
 use serde::{Deserialize, Serialize};
 
 /// Time windows offered by the configuration popover, in milliseconds.
@@ -97,7 +97,7 @@ impl OscilloscopeState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_plugin_api::decode_state;
+    use rv_plugin_api::decode_state;
     use serde_json::json;
 
     #[test]

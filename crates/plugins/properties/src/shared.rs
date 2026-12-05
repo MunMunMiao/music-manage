@@ -6,16 +6,16 @@ use std::rc::Rc;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use gpui_kit::{App, SharedString};
-use mm_core::{RpcErrorCode, RpcErrorPayload, TrackRow};
-use mm_plugin_api::{HostEvent, PluginHost};
-use mm_ui_kit::components::{CoverArt, CoverSize};
+use rv_core::{RpcErrorCode, RpcErrorPayload, TrackRow};
+use rv_plugin_api::{HostEvent, PluginHost};
+use rv_ui_kit::components::{CoverArt, CoverSize};
 
 pub(crate) fn read_cover_file(path: &Path) -> Option<(Vec<u8>, &'static str)> {
     let mut bytes = Vec::new();
     std::fs::File::open(path)
         .and_then(|file| file.take(16 * 1024 * 1024 + 1).read_to_end(&mut bytes))
         .ok()?;
-    let mime = mm_media::detect_image_mime(&bytes)?;
+    let mime = rv_media::detect_image_mime(&bytes)?;
     Some((bytes, mime))
 }
 

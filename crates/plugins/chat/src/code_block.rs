@@ -9,8 +9,8 @@ use gpui_kit::component::scroll::{Scrollbar, ScrollbarMode};
 use gpui_kit::component::text::{TextView, TextViewStyle};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, IntoElement, SharedString, StyleRefinement, div, px};
-use mm_ui_kit::theme::MonoTheme;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::MonoTheme;
+use rv_ui_kit::theme::metrics;
 
 #[derive(Clone)]
 pub(super) struct CodeBlockData {

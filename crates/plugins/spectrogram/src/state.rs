@@ -6,12 +6,12 @@
 //! renderer hand a single full-track GPU texture to `PlotPainter::draw_image` and let the GPU
 //! clip the visible slice.
 
-use mm_audio::{
+use rv_audio::{
     SpectrogramChannelMode, SpectrogramData, SpectrogramFreqScale, SpectrogramTimeAlign,
     WindowKind, sanitize_spectrogram_fft_size,
 };
-use mm_core::SpectrogramPaletteChoice;
-use mm_ui_kit::components::PlotRect;
+use rv_core::SpectrogramPaletteChoice;
+use rv_ui_kit::components::PlotRect;
 use serde::{Deserialize, Serialize};
 
 /// Largest number of tracks one comparison tab holds.

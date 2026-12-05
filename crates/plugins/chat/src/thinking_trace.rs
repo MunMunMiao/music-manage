@@ -1,6 +1,6 @@
 //! Collapsible thinking trace and read-only tool rows.
 
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 use std::time::Duration;
 
 use gpui_kit::base::{LogicalStyledExt, TestSupportExt, TestTextExt};
@@ -11,7 +11,7 @@ use gpui_kit::{
     StyleRefinement, div,
 };
 
-use mm_ui_kit::components::{Disclosure, DisclosureChevron};
+use rv_ui_kit::components::{Disclosure, DisclosureChevron};
 
 use super::ChatView;
 use super::message_parts::{ActivityItem, ActivityKind, ToolCallState, ToolStatus, trace_summary};

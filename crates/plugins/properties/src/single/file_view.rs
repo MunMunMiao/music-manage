@@ -1,15 +1,15 @@
 //! File and technical-details section.
-use mm_ui_kit::components::MonoButton;
+use rv_ui_kit::components::MonoButton;
 
 use super::*;
-use mm_ui_kit::theme::{metrics, tabular_font_features};
+use rv_ui_kit::theme::{metrics, tabular_font_features};
 
 impl SingleView {
     pub(super) fn render_file(
         &self,
         track: &TrackDetail,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         width: f32,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
@@ -110,7 +110,7 @@ impl SingleView {
             .grid()
             .grid_cols(form_grid_cols(width))
             .gap_2()
-            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+            .font_family(rv_ui_kit::theme::mono_font_family(cx))
             .font_features(tabular_font_features());
         if let Some(cue) = &track.row.cue_path {
             rows.push((
@@ -156,7 +156,7 @@ impl SingleView {
                     .id(SharedString::from(format!("track-path-{tab_id}")))
                     .test_support()
                     .aria_label(SharedString::from(path.clone()))
-                    .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                    .font_family(rv_ui_kit::theme::mono_font_family(cx))
                     .text_size(metrics::FONT_SIZE_XS)
                     .child(path),
             )
@@ -197,7 +197,7 @@ fn spec_line(
     id: &str,
     label: String,
     value: String,
-    theme: mm_ui_kit::theme::MonoTheme,
+    theme: rv_ui_kit::theme::MonoTheme,
 ) -> gpui_kit::Div {
     div()
         .flex()

@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::{AnyView, App, AppContext, Pixels, SharedString, Window, px, size};
-use mm_core::{DockZoneId, SPACE_32};
-use mm_plugin_api::{
+use rv_core::{DockZoneId, SPACE_32};
+use rv_plugin_api::{
     CommandContribution, Invocation, NewTab, Plugin, PluginCategory, PluginHost, PluginManifest,
     encode_state,
 };

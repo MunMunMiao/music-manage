@@ -12,10 +12,10 @@ use gpui_kit::{
     AnyView, App, Context, Entity, FocusHandle, IntoElement, ParentElement, Render, Styled,
     Subscription, Window, div, px,
 };
-use mm_media::lyrics::{LyricsPluginSettings, LyricsReadSource, LyricsSaveTarget};
-use mm_plugin_api::settings::{SettingsPage, SettingsPageChrome, SettingsPageView};
-use mm_plugin_api::{HostEvent, PluginHost, SettingsSearchContribution};
-use mm_ui_kit::components::{
+use rv_media::lyrics::{LyricsPluginSettings, LyricsReadSource, LyricsSaveTarget};
+use rv_plugin_api::settings::{SettingsPage, SettingsPageChrome, SettingsPageView};
+use rv_plugin_api::{HostEvent, PluginHost, SettingsSearchContribution};
+use rv_ui_kit::components::{
     FieldRow, MonoButton, MonoButtonSize, MonoButtonVariant, SectionHeader, compact_select_end,
 };
 

@@ -269,7 +269,7 @@ impl ChatView {
                                 .as_deref()
                                 == Some(checkpoint.source_hash.as_str())
                     });
-                Ok::<_, mm_core::RpcErrorPayload>((
+                Ok::<_, rv_core::RpcErrorPayload>((
                     page, transcript, checkpoint, portable, meter_key, scope,
                 ))
             },
@@ -404,7 +404,7 @@ impl ChatView {
         &mut self,
         conversation_id: i64,
         epoch: u64,
-        result: Result<AgentMessagesPage, mm_core::RpcErrorPayload>,
+        result: Result<AgentMessagesPage, rv_core::RpcErrorPayload>,
         cx: &mut Context<Self>,
     ) {
         let view = self.conversation_view(Some(conversation_id));

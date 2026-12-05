@@ -11,15 +11,15 @@ use gpui_kit::{
     AnyElement, ClickEvent, Context, DismissEvent, Entity, Focusable as _, IntoElement,
     MouseButton, Subscription, div, px,
 };
-use mm_core::{
+use rv_core::{
     ProviderKind, ProviderSummary, ReasoningEffort, clamp_reasoning_effort,
     resolve_default_reasoning_effort, resolve_supported_reasoning_efforts,
 };
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 use super::ChatView;
 use super::message_parts::{effort_description, effort_label, short_model_name};
-use mm_ui_kit::components::{
+use rv_ui_kit::components::{
     AnchoredPopover, MonoButton, MonoButtonVariant, MonoPopupMenuItem, PopoverAlign,
     mono_popup_menu_header,
 };

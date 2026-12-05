@@ -1,4 +1,4 @@
-# Deterministic formatting rules for the music-manage Rust 2024 workspace.
+# Deterministic formatting rules for the reelvox Rust 2024 workspace.
 # `.gitattributes` checks Rust sources out with LF on every platform, so rustfmt can require it.
 edition = "2024"
 style_edition = "2024"

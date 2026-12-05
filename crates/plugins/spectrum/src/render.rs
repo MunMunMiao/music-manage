@@ -4,9 +4,9 @@
 //! engineering convention the host does not mirror. Bars, curves and LED bricks all scale
 //! their geometry from the live plot size, so a 128-band pane stays legible when narrow.
 
-use mm_audio::analysis::{FreqScale, SpectrumAnalyzer};
-use mm_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
-use mm_ui_kit::theme::{MeterPalette, metrics};
+use rv_audio::analysis::{FreqScale, SpectrumAnalyzer};
+use rv_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
+use rv_ui_kit::theme::{MeterPalette, metrics};
 
 use crate::state::SpectrumDisplayMode;
 

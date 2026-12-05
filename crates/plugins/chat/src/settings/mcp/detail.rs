@@ -1,8 +1,8 @@
 //! MCP server detail card, edit form, tool toggles, and JSON import modal.
-use mm_ui_kit::components::{FieldLabel, InlineConfirm, MonoButton, Panel};
+use rv_ui_kit::components::{FieldLabel, InlineConfirm, MonoButton, Panel};
 
 use super::*;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 /// MCP JSON import dialog geometry.
 const IMPORT_DIALOG_W: gpui_kit::Pixels = px(520.);
@@ -701,7 +701,7 @@ pub(in crate::settings) fn import_modal(
 ) -> AnyElement {
     use gpui_kit::component::dialog::DialogFooter;
     use gpui_kit::{EntityInputHandler, Focusable};
-    use mm_ui_kit::components::modal_dialog::{ModalDialog, ModalHeader};
+    use rv_ui_kit::components::modal_dialog::{ModalDialog, ModalHeader};
 
     let locale = view.host.services().locale(cx);
     let text = |key: &str| t(locale, key).to_owned();

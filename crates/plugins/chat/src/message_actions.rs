@@ -10,11 +10,11 @@ use gpui_kit::component::message::MessageAlignment;
 use gpui_kit::component::{Disableable as _, Sizable as _, clipboard::Clipboard};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, IntoElement, SharedString, div, px};
-use mm_ui_kit::components::{
+use rv_ui_kit::components::{
     AlertBanner, AlertTone, MonoButton, MonoButtonSize, MonoButtonVariant,
 };
-use mm_ui_kit::theme::metrics;
-use mm_ui_kit::theme::{mono_font_family, tabular_font_features};
+use rv_ui_kit::theme::metrics;
+use rv_ui_kit::theme::{mono_font_family, tabular_font_features};
 
 pub(super) fn user_bubble(
     pane_entity: &Entity<ChatView>,

@@ -6,13 +6,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     App, IntoElement, ListSizingBehavior, Pixels, SharedString, WeakEntity, div, px, uniform_list,
 };
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::{CoverArt, CoverSize, MonoButton, cover_placeholder};
-use mm_ui_kit::theme::metrics;
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::{CoverArt, CoverSize, MonoButton, cover_placeholder};
+use rv_ui_kit::theme::metrics;
 
 use crate::view::{CoverTrack, CoverViewerView};
 
-const TILE: Pixels = px(mm_core::SPACE_32 * 3.);
+const TILE: Pixels = px(rv_core::SPACE_32 * 3.);
 const GAP: Pixels = metrics::SPACE_8;
 
 pub(super) fn gallery(

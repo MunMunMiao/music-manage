@@ -1,21 +1,21 @@
 [package]
-name = "mm-plugin-lyrics"
+name = "rv-plugin-lyrics"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "Dual-mode synchronized lyrics viewer and LRC tap-to-sync editor plugin for Music Manage."
+description = "Dual-mode synchronized lyrics viewer and LRC tap-to-sync editor plugin for Reelvox."
 
 [features]
 test-support = []
 
 [dependencies]
 gpui-kit.workspace = true
-mm-audio.workspace = true
-mm-core.workspace = true
-mm-media.workspace = true
-mm-plugin-api.workspace = true
-mm-ui-kit.workspace = true
+rv-audio.workspace = true
+rv-core.workspace = true
+rv-media.workspace = true
+rv-plugin-api.workspace = true
+rv-ui-kit.workspace = true
 rfd.workspace = true
 serde.workspace = true
 serde_json.workspace = true

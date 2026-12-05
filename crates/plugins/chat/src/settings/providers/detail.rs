@@ -1,9 +1,9 @@
 //! Provider detail card, edit form, model catalog, and reasoning controls.
-use mm_ui_kit::components::{FieldLabel, InlineConfirm, MonoButton, SectionHeader};
+use rv_ui_kit::components::{FieldLabel, InlineConfirm, MonoButton, SectionHeader};
 
 use super::reasoning::reasoning_section;
 use super::*;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 pub(super) fn provider_detail(
     view: &mut ProvidersPage,
@@ -535,7 +535,7 @@ fn key_section(
                     this.child(
                         InlineConfirm::new(
                             "provider-clear-key-btn",
-                            mm_i18n::t(state.services().locale(cx), "providers.key.clearPrompt"),
+                            rv_i18n::t(state.services().locale(cx), "providers.key.clearPrompt"),
                             &view.providers.clear_key_focus,
                             *theme,
                         )

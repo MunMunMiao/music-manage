@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
-use mm_core::TabRecord;
-use mm_plugin_api::decode_state;
+use rv_core::TabRecord;
+use rv_plugin_api::decode_state;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use uuid::Uuid;

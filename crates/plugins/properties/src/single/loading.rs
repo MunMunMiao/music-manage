@@ -114,7 +114,7 @@ impl SingleView {
         }
         if let Some(draft) = restored {
             for (key, value) in draft.fields {
-                let canonical = mm_core::normalize_tag_key(&key);
+                let canonical = rv_core::normalize_tag_key(&key);
                 if STANDARD_KEYS.contains(&canonical.as_str())
                     && self.draft.fields.get(&canonical) != Some(&value)
                 {
@@ -154,7 +154,7 @@ impl SingleView {
     }
 
     /// The first edited field whose value the save path rejects
-    /// ([`mm_core::TagValuePolicy::Raw`]: NUL only, so `A1` or a timestamped `DATE` save).
+    /// ([`rv_core::TagValuePolicy::Raw`]: NUL only, so `A1` or a timestamped `DATE` save).
     pub(super) fn invalid_field<'a>(
         &self,
         delta: &'a BTreeMap<String, FieldAction>,
@@ -163,11 +163,11 @@ impl SingleView {
             let FieldAction::Set { values } = action else {
                 return None;
             };
-            let canonical = mm_core::normalize_tag_key(key);
+            let canonical = rv_core::normalize_tag_key(key);
             values
                 .iter()
                 .any(|value| {
-                    mm_core::validate_tag_value(&canonical, value, mm_core::TagValuePolicy::Raw)
+                    rv_core::validate_tag_value(&canonical, value, rv_core::TagValuePolicy::Raw)
                         .is_err()
                 })
                 .then_some(key.as_str())

@@ -368,7 +368,7 @@ mod tests {
     fn ceiling_applies_to_kit_and_plugin_sources() {
         let oversized = "fn line() {}\n".repeat(1201);
         for path in [
-            "crates/mm-ui-kit/src/components/huge.rs",
+            "crates/rv-ui-kit/src/components/huge.rs",
             "crates/plugins/demo/src/lib.rs",
         ] {
             let report = report_for(path, &oversized);
@@ -381,7 +381,7 @@ mod tests {
 
     #[test]
     fn god_file_case_and_exact_ceiling_boundaries() {
-        let path = "crates/mm-ui/src/new_giant_pane.rs";
+        let path = "crates/rv-ui/src/new_giant_pane.rs";
         let oversized = format!(
             "{}#[cfg(test)]\nmod tests {{\n{}}}\n",
             "pub fn line() {}\n".repeat(DEFAULT_MAX_LINES + 5),
@@ -406,8 +406,8 @@ mod tests {
 
         // The former god files get no legacy allowance: the default ceiling applies to them too.
         for path in [
-            "crates/mm-ui/src/state.rs",
-            "crates/mm-ui/src/library/mod.rs",
+            "crates/rv-ui/src/state.rs",
+            "crates/rv-ui/src/library/mod.rs",
             "crates/plugins/chat/src/lib.rs",
             "crates/plugins/properties/src/batch/mod.rs",
             "crates/plugins/properties/src/single/mod.rs",
@@ -441,7 +441,7 @@ mod tests {
             "tests/rendering.rs",
             "examples/playground.rs",
         ] {
-            let path = format!("crates/mm-ui/{relative}");
+            let path = format!("crates/rv-ui/{relative}");
             let text = format!(
                 "div().track_focus(&focus).test_support();\n{}",
                 "\n".repeat(1201)
@@ -451,7 +451,7 @@ mod tests {
             assert!(report.errors[0].contains(&format!("{path}:1: focus registration")));
         }
         assert!(!is_test_only_file(Path::new(
-            "crates/mm-ui/src/test_support_view.rs"
+            "crates/rv-ui/src/test_support_view.rs"
         )));
     }
 }

@@ -8,7 +8,7 @@ use super::*;
 pub(super) fn parse_auto(start: &str, pad: &str) -> Result<(i64, i64), ()> {
     let start = js_trim(start).parse::<i64>().map_err(|_| ())?;
     let pad = js_trim(pad).parse::<i64>().map_err(|_| ())?;
-    mm_media::validate_auto_number(start, pad).map_err(|_| ())?;
+    rv_media::validate_auto_number(start, pad).map_err(|_| ())?;
     Ok((start, pad))
 }
 
@@ -16,8 +16,8 @@ pub(super) fn parse_auto(start: &str, pad: &str) -> Result<(i64, i64), ()> {
     not(feature = "test-support"),
     expect(unreachable_pub, reason = "Used by plugin integration tests")
 )]
-pub fn rule_error(draft: &RuleDraft, locale: mm_core::Locale) -> Option<String> {
-    let t = |key| mm_i18n::t(locale, key).to_owned();
+pub fn rule_error(draft: &RuleDraft, locale: rv_core::Locale) -> Option<String> {
+    let t = |key| rv_i18n::t(locale, key).to_owned();
     match draft {
         RuleDraft::Auto { start, pad, .. } => {
             if parse_auto(start, pad).is_err() {
@@ -36,8 +36,8 @@ pub fn rule_error(draft: &RuleDraft, locale: mm_core::Locale) -> Option<String> 
                 Some(t("properties.batch.rule.selectFieldError"))
             } else if pattern.is_empty() {
                 Some(t("properties.batch.rule.emptyPattern"))
-            } else if *regex && let Err(error) = mm_media::validate_find_pattern(pattern) {
-                Some(mm_i18n::t_args(
+            } else if *regex && let Err(error) = rv_media::validate_find_pattern(pattern) {
+                Some(rv_i18n::t_args(
                     locale,
                     "properties.batch.rule.invalidRegex",
                     &[("detail", &error.detail)],

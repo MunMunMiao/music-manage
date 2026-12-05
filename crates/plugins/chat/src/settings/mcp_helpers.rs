@@ -3,12 +3,12 @@
 //! `mm-ai` owns the URL policy and the import parser; this module maps their typed errors
 //! to catalog copy.
 
-use mm_ai::{McpImportError, UrlProblem};
-use mm_core::{CreateMcpServerInput, Locale, McpAuthKind, McpConnectionState};
-use mm_i18n::{t, t_args};
+use rv_ai::{McpImportError, UrlProblem};
+use rv_core::{CreateMcpServerInput, Locale, McpAuthKind, McpConnectionState};
+use rv_i18n::{t, t_args};
 use serde_json::Value;
 
-use mm_ui_kit::components::BadgeVariant;
+use rv_ui_kit::components::BadgeVariant;
 
 /// Authentication choices in form order.
 pub(super) const AUTH_OPTIONS: [McpAuthKind; 4] = [
@@ -50,7 +50,7 @@ pub fn validate_mcp_url_input(
     allow_insecure_http: bool,
     text: impl Fn(&str) -> String,
 ) -> Option<String> {
-    let problem = mm_ai::mcp_url_problem(raw_url, allow_insecure_http)?;
+    let problem = rv_ai::mcp_url_problem(raw_url, allow_insecure_http)?;
     Some(text(url_problem_key(problem)))
 }
 
@@ -153,7 +153,7 @@ fn url_problem_key(problem: UrlProblem) -> &'static str {
     }
 }
 
-/// Localized text for an import rejected by [`mm_ai::parse_mcp_import_json`].
+/// Localized text for an import rejected by [`rv_ai::parse_mcp_import_json`].
 pub(super) fn import_error_text(error: &McpImportError, locale: Locale) -> String {
     let prefixed = |server: &str, key: &str| format!("{server}: {}", t(locale, key));
     match error {
@@ -206,7 +206,7 @@ pub fn parse_claude_cursor_mcp_json(
     raw: &str,
     locale: Locale,
 ) -> Result<(Value, Vec<CreateMcpServerInput>), String> {
-    mm_ai::parse_mcp_import_json(raw)
+    rv_ai::parse_mcp_import_json(raw)
         .map(|import| (import.document, import.servers))
         .map_err(|error| import_error_text(&error, locale))
 }

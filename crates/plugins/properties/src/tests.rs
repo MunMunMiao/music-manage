@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mm_core::FieldAction;
+use rv_core::FieldAction;
 
 use crate::single::{compute_fields_delta, write_exported_cover};
 
@@ -210,7 +210,7 @@ fn track_delta_trims_ecmascript_whitespace_but_keeps_nel() {
     let whitespace = "\t\n\x0b\x0c\r \u{a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}";
     for ch in (0..=0x10ffff).filter_map(char::from_u32) {
         assert_eq!(
-            mm_core::is_ecmascript_whitespace(ch),
+            rv_core::is_ecmascript_whitespace(ch),
             whitespace.contains(ch),
             "U+{:04X}",
             ch as u32

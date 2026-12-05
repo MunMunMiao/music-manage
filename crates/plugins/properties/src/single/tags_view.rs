@@ -1,15 +1,15 @@
 //! Raw tag list section.
-use mm_ui_kit::components::MonoButton;
+use rv_ui_kit::components::MonoButton;
 
 use super::*;
 use crate::view_mode;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 impl SingleView {
     pub(super) fn render_tags(
         &self,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         disabled: bool,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
@@ -67,7 +67,7 @@ impl SingleView {
                     .child(
                         div()
                             .w(super::FIELD_LABEL_W)
-                            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                            .font_family(rv_ui_kit::theme::mono_font_family(cx))
                             .text_size(metrics::FONT_SIZE_XS)
                             .text_color(theme.fg_2)
                             .child(key.clone()),
@@ -77,7 +77,7 @@ impl SingleView {
                             .id(SharedString::from(format!("track-raw-{tab_id}-{key}")))
                             .h(metrics::CONTROL_H_MD)
                             .disabled(disabled)
-                            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                            .font_family(rv_ui_kit::theme::mono_font_family(cx))
                             .aria_label(SharedString::from(label.clone()))
                     }))
                     .when(!disabled, |row| {
@@ -109,7 +109,7 @@ impl SingleView {
                         Input::new(&self.new_key)
                             .id(SharedString::from(format!("track-new-key-{tab_id}")))
                             .h(metrics::CONTROL_H_MD)
-                            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                            .font_family(rv_ui_kit::theme::mono_font_family(cx))
                             .aria_label(SharedString::from(
                                 self.host.t("inspector.tags.newKey", cx),
                             )),
@@ -118,7 +118,7 @@ impl SingleView {
                         Input::new(&self.new_value)
                             .id(SharedString::from(format!("track-new-value-{tab_id}")))
                             .h(metrics::CONTROL_H_MD)
-                            .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                            .font_family(rv_ui_kit::theme::mono_font_family(cx))
                             .aria_label(SharedString::from(
                                 self.host.t("inspector.tags.valuePlaceholder", cx),
                             )),

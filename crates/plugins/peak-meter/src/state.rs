@@ -3,9 +3,9 @@
 //! Every field is persisted in the tab record, so two peak-meter tabs can show different
 //! palettes, tap points, ranges and channel layouts at the same time.
 
-use mm_audio::TapPoint;
-use mm_audio::analysis::{ChannelMode, FalloffSpeed, PeakHoldMode};
-use mm_core::MeterPaletteChoice;
+use rv_audio::TapPoint;
+use rv_audio::analysis::{ChannelMode, FalloffSpeed, PeakHoldMode};
+use rv_core::MeterPaletteChoice;
 use serde::{Deserialize, Serialize};
 
 /// How the filled part of each lane is painted.
@@ -136,7 +136,7 @@ impl From<PeakMeterStateWire> for PeakMeterState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_plugin_api::{decode_state, encode_state};
+    use rv_plugin_api::{decode_state, encode_state};
     use serde_json::json;
 
     #[test]

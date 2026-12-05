@@ -1,6 +1,6 @@
 use super::*;
-use mm_ui_kit::components::{InlineConfirm, MonoButton, Panel};
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::components::{InlineConfirm, MonoButton, Panel};
+use rv_ui_kit::theme::metrics;
 
 pub(super) fn preview(
     view: &mut SkillsPage,
@@ -272,8 +272,8 @@ pub(super) fn preview(
         }))
         .child({
             let toggle_view = cx.entity().downgrade();
-            let raw_label = mm_i18n::t(locale, "skills.preview.showRaw").to_owned();
-            let rendered_label = mm_i18n::t(locale, "skills.preview.showRendered").to_owned();
+            let raw_label = rv_i18n::t(locale, "skills.preview.showRaw").to_owned();
+            let rendered_label = rv_i18n::t(locale, "skills.preview.showRendered").to_owned();
             segmented_tabs_control(
                 (
                     "skill-body-toggle",

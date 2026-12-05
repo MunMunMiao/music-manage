@@ -62,7 +62,7 @@ pub fn agent_message_rows_to_messages(
                     id = message_id;
                 }
                 push_assistant_parts(&mut parts, &stored);
-                if let Some(parsed) = mm_ai::chat_usage_from_metadata(stored.metadata.as_ref()) {
+                if let Some(parsed) = rv_ai::chat_usage_from_metadata(stored.metadata.as_ref()) {
                     turn_usage = Some(parsed);
                 }
             } else if stored.role == "tool" {

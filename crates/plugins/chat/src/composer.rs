@@ -1,6 +1,6 @@
 //! Composer, queued follow-ups, slash skills, and the quick-attach menu.
 
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 use std::{cell::Cell, rc::Rc};
 
 use gpui_kit::assets::IconName;
@@ -18,7 +18,7 @@ use gpui_kit::{
 
 use super::ChatView;
 use super::model_effort::render_model_effort;
-use mm_ui_kit::components::{
+use rv_ui_kit::components::{
     AnchoredPopover, BadgeVariant, MonoButton, MonoButtonSize, MonoButtonVariant, MonoMenuRow,
     MonoTagChip, StatusBadge, disclosure_chevron, mono_menu_separator, move_menu_focus,
 };
@@ -118,9 +118,9 @@ pub(crate) fn render_composer(
                         .border_1()
                         .border_color(theme.border_strong)
                         .bg(theme.bg_elev)
-                        .shadow(mm_ui_kit::theme::mono_composer_shadow(&theme))
+                        .shadow(rv_ui_kit::theme::mono_composer_shadow(&theme))
                         .when(focused, |pill| {
-                            let mut shadows = mm_ui_kit::theme::mono_composer_shadow(&theme);
+                            let mut shadows = rv_ui_kit::theme::mono_composer_shadow(&theme);
                             shadows.push(
                                 BoxShadow::new(px(0.), px(0.), theme.fg_3.opacity(0.18))
                                     .spread_radius(FOCUS_RING_SPREAD),
@@ -583,7 +583,7 @@ fn plus_menu(
 
 fn plus_menu_body(
     pane: &ChatView,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     cx: &mut Context<ChatView>,
 ) -> AnyElement {
     let count = pane.selected_track_count(cx);
@@ -712,7 +712,7 @@ fn plus_menu_body(
 
 fn skill_popover(
     pane: &ChatView,
-    skills: &[mm_core::SkillSummary],
+    skills: &[rv_core::SkillSummary],
     window: &gpui_kit::Window,
     cx: &mut Context<ChatView>,
     active_option: Rc<Cell<Option<accesskit::NodeId>>>,

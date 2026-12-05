@@ -4,15 +4,15 @@ use std::path::Path;
 use crate::Report;
 use crate::token::{Source, Sources};
 
-pub(crate) const KIT_COMPONENTS_DIR: &str = "crates/mm-ui-kit/src/components";
-pub(crate) const THEME_FILE: &str = "crates/mm-ui-kit/src/theme.rs";
+pub(crate) const KIT_COMPONENTS_DIR: &str = "crates/rv-ui-kit/src/components";
+pub(crate) const THEME_FILE: &str = "crates/rv-ui-kit/src/theme.rs";
 
 pub(crate) fn ui_source_roots(sources: &Sources) -> Vec<String> {
     let mut roots = vec![
-        "crates/mm-ui/src".to_owned(),
-        "crates/mm-ui-kit/src".to_owned(),
+        "crates/rv-ui/src".to_owned(),
+        "crates/rv-ui-kit/src".to_owned(),
     ];
-    let plugin_api = "crates/mm-plugin-api/src";
+    let plugin_api = "crates/rv-plugin-api/src";
     if sources.root.join(plugin_api).is_dir() {
         roots.push(plugin_api.to_owned());
     }

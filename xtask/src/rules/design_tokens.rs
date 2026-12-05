@@ -1,15 +1,15 @@
 //! Rule 9: every size, spacing, type size and colour in production UI code comes from
-//! the design-token source (`mm_core` tokens projected by `mm_ui_kit::theme`).
+//! the design-token source (`rv_core` tokens projected by `rv_ui_kit::theme`).
 //!
 //! * `text_size(px(<literal>))` / `text_size(rems(<literal>))` is always rejected: use
-//!   `mm_ui_kit::theme::metrics::FONT_SIZE_*`.
+//!   `rv_ui_kit::theme::metrics::FONT_SIZE_*`.
 //! * Any other `px(<literal>)` / `rems(<literal>)` is rejected unless the literal is `0` or
 //!   a `±1` hairline, or it initialises a named `const` / `static` item (a token definition in
-//!   `mm_ui_kit::theme::metrics`, or a component-specific layout dimension declared next to its
+//!   `rv_ui_kit::theme::metrics`, or a component-specific layout dimension declared next to its
 //!   component).
 //! * Raw colour constructors (`rgb(`, `rgba(`, `hsla(`, `hsl(`, `white()`, `black()`) are
 //!   rejected everywhere except
-//!   `crates/mm-ui-kit/src/theme.rs`, which projects `mm_core::ThemeTokens` onto GPUI.
+//!   `crates/rv-ui-kit/src/theme.rs`, which projects `rv_core::ThemeTokens` onto GPUI.
 //!   `transparent_black()` stays allowed: it is the absence of a colour, not a colour.
 //!
 //! Anything left on purpose is listed in [`TOKEN_EXCEPTION_CAPS`] under a zero-growth cap.
@@ -43,13 +43,13 @@ impl Kind {
     fn guidance(self) -> &'static str {
         match self {
             Self::TypeSize => {
-                "raw type size; use `mm_ui_kit::theme::metrics::FONT_SIZE_*` (type scale in `mm_core::tokens`)"
+                "raw type size; use `rv_ui_kit::theme::metrics::FONT_SIZE_*` (type scale in `rv_core::tokens`)"
             }
             Self::Size => {
-                "raw size/spacing literal; use `mm_ui_kit::theme::metrics::{SPACE_*, CONTROL_H_*, ICON_SIZE_*, RADIUS_*}` or a named component `const` (only `px(0.)` and 1 px hairlines may stay literal)"
+                "raw size/spacing literal; use `rv_ui_kit::theme::metrics::{SPACE_*, CONTROL_H_*, ICON_SIZE_*, RADIUS_*}` or a named component `const` (only `px(0.)` and 1 px hairlines may stay literal)"
             }
             Self::Color => {
-                "raw colour; add a semantic colour to `mm_core::ThemeTokens` and read it from `MonoTheme` (only `mm_ui_kit::theme` may build colours from channels)"
+                "raw colour; add a semantic colour to `rv_core::ThemeTokens` and read it from `MonoTheme` (only `rv_ui_kit::theme` may build colours from channels)"
             }
         }
     }
@@ -332,7 +332,7 @@ mod tests {
                 "fn view() { div().px(px(12.)); }",
             ),
             (
-                "crates/mm-ui-kit/src/theme.rs",
+                "crates/rv-ui-kit/src/theme.rs",
                 "fn theme() { rgb(0x121216); }",
             ),
         ]);
@@ -355,7 +355,7 @@ mod tests {
 }
 "#;
 
-    const CLEAN: &str = r#"use mm_ui_kit::theme::metrics;
+    const CLEAN: &str = r#"use rv_ui_kit::theme::metrics;
 // px(13.) text_size(px(12.)) rgb(0xffffff) in a comment
 /// `hsla(0., 0., 0., 0.)` in docs
 pub const DIALOG_WIDTH: Pixels = px(520.);
@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn raw_type_sizes_sizes_and_colours_report_exact_lines() {
-        let report = report_for(&[("crates/mm-ui/src/pane.rs", BAD)]);
+        let report = report_for(&[("crates/rv-ui/src/pane.rs", BAD)]);
         let expected = [
             (2, "text_size(px(12.))", "FONT_SIZE_"),
             (3, "text_size(px(12.5))", "FONT_SIZE_"),
@@ -415,7 +415,7 @@ mod tests {
         for (line, text, guidance) in expected {
             assert!(
                 report.errors.iter().any(|error| error
-                    .starts_with(&format!("crates/mm-ui/src/pane.rs:{line}: `{text}`"))
+                    .starts_with(&format!("crates/rv-ui/src/pane.rs:{line}: `{text}`"))
                     && error.contains(guidance)),
                 "{line} {text}: {:#?}",
                 report.errors
@@ -430,7 +430,7 @@ mod tests {
 
     #[test]
     fn tokens_named_consts_hairlines_comments_and_tests_are_clean() {
-        let report = report_for(&[("crates/mm-ui/src/pane.rs", CLEAN)]);
+        let report = report_for(&[("crates/rv-ui/src/pane.rs", CLEAN)]);
         assert!(report.errors.is_empty(), "{:#?}", report.errors);
         assert_eq!(
             report.warnings,
@@ -447,24 +447,24 @@ mod tests {
         let theme = "pub fn rgba_to_hsla() -> Hsla { hsla(0., 0., 0.5, 1.) }\n\
                      fn overlay() { gpui_kit::rgb(0x000000); }\n\
                      fn font(theme: &mut Theme) { theme.font_size = px(13.); }\n";
-        let report = report_for(&[("crates/mm-ui-kit/src/theme.rs", theme)]);
+        let report = report_for(&[("crates/rv-ui-kit/src/theme.rs", theme)]);
         assert_eq!(report.errors.len(), 1, "{:#?}", report.errors);
-        assert!(report.errors[0].starts_with("crates/mm-ui-kit/src/theme.rs:3: `px(13.)`"));
+        assert!(report.errors[0].starts_with("crates/rv-ui-kit/src/theme.rs:3: `px(13.)`"));
         // Components are Layer-2 consumers of tokens, not a token source.
-        let report = report_for(&[("crates/mm-ui-kit/src/components/modal_dialog.rs", theme)]);
+        let report = report_for(&[("crates/rv-ui-kit/src/components/modal_dialog.rs", theme)]);
         assert_eq!(report.errors.len(), 3, "{:#?}", report.errors);
     }
 
     #[test]
     fn test_only_files_and_cfg_test_items_are_out_of_scope() {
         for path in [
-            "crates/mm-ui/src/tests.rs",
-            "crates/mm-ui/src/theme_tests.rs",
-            "crates/mm-ui/src/tests/fixture.rs",
-            "crates/mm-ui/src/test_support.rs",
-            "crates/mm-ui/src/ui_tree_audit.rs",
-            "crates/mm-ui/tests/rendering.rs",
-            "crates/mm-ui/examples/playground.rs",
+            "crates/rv-ui/src/tests.rs",
+            "crates/rv-ui/src/theme_tests.rs",
+            "crates/rv-ui/src/tests/fixture.rs",
+            "crates/rv-ui/src/test_support.rs",
+            "crates/rv-ui/src/ui_tree_audit.rs",
+            "crates/rv-ui/tests/rendering.rs",
+            "crates/rv-ui/examples/playground.rs",
         ] {
             assert!(
                 report_for(&[(path, BAD)]).errors.is_empty(),
@@ -472,9 +472,9 @@ mod tests {
             );
         }
         let mixed = format!("#[cfg(test)]\n{BAD}fn live() {{ div().w(px(7.)); }}\n");
-        let report = report_for(&[("crates/mm-ui/src/pane.rs", &mixed)]);
+        let report = report_for(&[("crates/rv-ui/src/pane.rs", &mixed)]);
         assert_eq!(report.errors.len(), 1, "{:#?}", report.errors);
-        assert!(report.errors[0].starts_with("crates/mm-ui/src/pane.rs:14: `px(7.)`"));
+        assert!(report.errors[0].starts_with("crates/rv-ui/src/pane.rs:14: `px(7.)`"));
     }
 
     #[test]
@@ -540,12 +540,12 @@ mod tests {
     #[test]
     fn exception_caps_hold_at_baseline_fail_on_growth_and_warn_when_reduced() {
         let caps: &[(&str, usize, &str)] = &[(
-            "crates/mm-ui/src/viewer.rs",
+            "crates/rv-ui/src/viewer.rs",
             2,
             "[DOMAIN_EXCEPTION] synthetic fixture",
         )];
         let two = "fn f() { div().w(px(7.)).h(px(9.)); }";
-        let baseline = report_with(&[("crates/mm-ui/src/viewer.rs", two)], caps);
+        let baseline = report_with(&[("crates/rv-ui/src/viewer.rs", two)], caps);
         assert!(baseline.errors.is_empty(), "{:#?}", baseline.errors);
         assert!(
             baseline.warnings[0].contains("2 [DOMAIN_EXCEPTION] site(s)"),
@@ -554,20 +554,20 @@ mod tests {
         );
         let grown = report_with(
             &[(
-                "crates/mm-ui/src/viewer.rs",
+                "crates/rv-ui/src/viewer.rs",
                 "fn f() { div().w(px(7.)).h(px(9.));\n div().gap(px(3.)); }",
             )],
             caps,
         );
         assert_eq!(grown.errors.len(), 1, "{:#?}", grown.errors);
         assert!(
-            grown.errors[0].starts_with("crates/mm-ui/src/viewer.rs:2: raw design-token literal count 3 exceeds strict cap 2")
+            grown.errors[0].starts_with("crates/rv-ui/src/viewer.rs:2: raw design-token literal count 3 exceeds strict cap 2")
                 && grown.errors[0].contains("[DOMAIN_EXCEPTION]"),
             "{:?}",
             grown.errors
         );
         let reduced = report_with(
-            &[("crates/mm-ui/src/viewer.rs", "fn f() { div().w(px(7.)); }")],
+            &[("crates/rv-ui/src/viewer.rs", "fn f() { div().w(px(7.)); }")],
             caps,
         );
         assert!(reduced.errors.is_empty());
@@ -592,17 +592,17 @@ mod tests {
         let sources = Sources::read(root, &Default::default());
         let mut report = Report::default();
         check(&sources, &mut report);
-        assert_eq!(report.errors, ["crates/mm-ui/src:1: missing directory"]);
+        assert_eq!(report.errors, ["crates/rv-ui/src:1: missing directory"]);
         let root = root.parent().expect("workspace root");
         let sources = Sources {
             root: root.to_owned(),
-            files: Err("crates/mm-ui-kit/src/probe.rs:2: cannot tokenize Rust".to_owned()),
+            files: Err("crates/rv-ui-kit/src/probe.rs:2: cannot tokenize Rust".to_owned()),
         };
         let mut report = Report::default();
         check(&sources, &mut report);
         assert_eq!(
             report.errors,
-            ["crates/mm-ui-kit/src/probe.rs:2: cannot tokenize Rust"]
+            ["crates/rv-ui-kit/src/probe.rs:2: cannot tokenize Rust"]
         );
     }
 }

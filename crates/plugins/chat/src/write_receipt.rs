@@ -1,6 +1,6 @@
 //! Write-receipt cards with diff, undo, and locate.
 
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 use std::path::Path;
 
 use gpui_kit::assets::IconName;
@@ -8,7 +8,7 @@ use gpui_kit::base::{LogicalStyledExt, TestSupportExt};
 use gpui_kit::component::{Disableable as _, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, IntoElement, Role, SharedString, div, px};
-use mm_core::{EditBatchDiff, EditSource, Locale};
+use rv_core::{EditBatchDiff, EditSource, Locale};
 
 use super::message_parts::{
     ToolCallState, ToolStatus, extract_tool_error_text, format_structured_write_summary,
@@ -16,10 +16,10 @@ use super::message_parts::{
 };
 use super::tool_card::json_details;
 use super::{ChatView, DiffFetch};
-use mm_ui_kit::components::{
+use rv_ui_kit::components::{
     BadgeVariant, MonoButton, MonoButtonSize, StatusBadge, disclosure_chevron,
 };
-use mm_ui_kit::theme::mono_font_family;
+use rv_ui_kit::theme::mono_font_family;
 
 /// Tallest the inline tag diff grows before it scrolls.
 const DIFF_MAX_H: gpui_kit::Pixels = px(240.);
@@ -42,8 +42,8 @@ pub(crate) fn localized_batch_summary(locale: Locale, diff: &EditBatchDiff) -> O
     let summary = diff.summary.trim();
     match diff.source {
         EditSource::UiBatch => Some(match diff.items.len() {
-            1 => mm_i18n::t(locale, "agent.write.uiBatchSummaryOne").to_owned(),
-            count => mm_i18n::t_args(
+            1 => rv_i18n::t(locale, "agent.write.uiBatchSummaryOne").to_owned(),
+            count => rv_i18n::t_args(
                 locale,
                 "agent.write.uiBatchSummaryMany",
                 &[("count", &count.to_string())],
@@ -57,7 +57,7 @@ pub(crate) fn localized_batch_summary(locale: Locale, diff: &EditBatchDiff) -> O
                     |name| name.to_string_lossy().into_owned(),
                 )
             });
-            Some(mm_i18n::t_args(
+            Some(rv_i18n::t_args(
                 locale,
                 "agent.write.uiSingleSummary",
                 &[("title", &title)],
@@ -575,7 +575,7 @@ fn locate_button(
     call_id: &str,
     track_id: i64,
     name: &str,
-    theme: &mm_ui_kit::theme::MonoTheme,
+    theme: &rv_ui_kit::theme::MonoTheme,
     cx: &App,
 ) -> AnyElement {
     let enabled = pane.locating_track.is_none();
@@ -602,7 +602,7 @@ fn join_values(values: &[String]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mm_core::EditBatchDiffItem;
+    use rv_core::EditBatchDiffItem;
 
     fn diff(source: EditSource, summary: &str, titles: &[Option<&str>]) -> EditBatchDiff {
         EditBatchDiff {
@@ -636,7 +636,7 @@ mod tests {
         let zh_summary = localized_batch_summary(zh, &single);
         assert_eq!(
             zh_summary,
-            Some(mm_i18n::t_args(
+            Some(rv_i18n::t_args(
                 zh,
                 "agent.write.uiSingleSummary",
                 &[("title", "Song")]

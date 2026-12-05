@@ -1,14 +1,14 @@
 //! Live diff preview table and batch-edit warnings.
-use mm_ui_kit::components::MonoButton;
+use rv_ui_kit::components::MonoButton;
 
 use super::*;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 impl BatchView {
     pub(super) fn render_preview(
         &self,
         tab_id: &str,
-        theme: mm_ui_kit::theme::MonoTheme,
+        theme: rv_ui_kit::theme::MonoTheme,
         cx: &mut Context<Self>,
     ) -> gpui_kit::AnyElement {
         let pane = cx.entity();
@@ -199,7 +199,7 @@ impl BatchView {
                                 .test_support()
                                 .min_w(px(0.))
                                 .overflow_hidden()
-                                .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                                .font_family(rv_ui_kit::theme::mono_font_family(cx))
                                 .text_size(metrics::FONT_SIZE_2XS)
                                 .child(observed_text(diffs.join(" · "))),
                         )

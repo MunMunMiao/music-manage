@@ -1,5 +1,5 @@
 use super::*;
-use mm_ui_kit::theme::metrics;
+use rv_ui_kit::theme::metrics;
 
 /// Width of the skills list pane.
 const LIST_PANE_W: gpui_kit::Pixels = px(300.);
@@ -89,8 +89,8 @@ pub(super) fn list_pane(
                 ))
             });
         rows.push(
-            mm_plugin_api::settings::settings_entity_row(
-                mm_plugin_api::settings::EntityRow {
+            rv_plugin_api::settings::settings_entity_row(
+                rv_plugin_api::settings::EntityRow {
                     id: format!("skill-row-{slug}-{name}").into(),
                     title: skill.name.clone().into(),
                     subtitle: skill.description.clone().into(),

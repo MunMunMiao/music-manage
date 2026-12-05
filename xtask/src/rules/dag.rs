@@ -9,32 +9,32 @@ use crate::{Metadata, Report};
 
 const CRATE_TIERS: &[(&str, i8)] = &[
     ("xtask", -1),
-    ("mm-core", 0),
-    ("mm-taglib", 0),
+    ("rv-core", 0),
+    ("rv-taglib", 0),
     ("rig-sqlite", 0),
-    ("mm-i18n", 1),
-    ("mm-db", 1),
-    ("mm-secrets", 1),
-    ("mm-media", 2),
-    ("mm-audio", 2),
-    ("mm-ai", 2),
-    ("mm-app", 3),
-    ("mm-ui-kit", 4),
-    ("mm-plugin-api", 5),
-    ("mm-ui", 7),
+    ("rv-i18n", 1),
+    ("rv-db", 1),
+    ("rv-secrets", 1),
+    ("rv-media", 2),
+    ("rv-audio", 2),
+    ("rv-ai", 2),
+    ("rv-app", 3),
+    ("rv-ui-kit", 4),
+    ("rv-plugin-api", 5),
+    ("rv-ui", 7),
 ];
 const REQUIRED_NON_UI_CRATES: &[&str] = &[
-    "mm-core",
-    "mm-i18n",
-    "mm-db",
-    "mm-secrets",
-    "mm-taglib",
-    "mm-media",
-    "mm-audio",
-    "mm-ai",
-    "mm-app",
+    "rv-core",
+    "rv-i18n",
+    "rv-db",
+    "rv-secrets",
+    "rv-taglib",
+    "rv-media",
+    "rv-audio",
+    "rv-ai",
+    "rv-app",
 ];
-const DOMAIN_ENGINE_CRATES: &[&str] = &["mm-media", "mm-audio", "mm-ai"];
+const DOMAIN_ENGINE_CRATES: &[&str] = &["rv-media", "rv-audio", "rv-ai"];
 const TOOLING_CRATES: &[&str] = &["xtask"];
 
 fn tier(name: &str) -> Option<i8> {
@@ -42,7 +42,7 @@ fn tier(name: &str) -> Option<i8> {
         .iter()
         .find(|(crate_name, _)| *crate_name == name)
         .map(|(_, tier)| *tier)
-        .or_else(|| name.starts_with("mm-plugin-").then_some(6))
+        .or_else(|| name.starts_with("rv-plugin-").then_some(6))
 }
 
 fn validate_metadata(meta: &Value) -> Vec<(PathBuf, String)> {
@@ -60,7 +60,7 @@ fn validate_metadata(meta: &Value) -> Vec<(PathBuf, String)> {
     let missing: BTreeSet<_> = REQUIRED_NON_UI_CRATES
         .iter()
         .copied()
-        .chain(["mm-ui"])
+        .chain(["rv-ui"])
         .filter(|name| !packages.contains_key(name))
         .collect();
     if !missing.is_empty() {
@@ -105,24 +105,24 @@ fn validate_metadata(meta: &Value) -> Vec<(PathBuf, String)> {
             if packages.contains_key(dep_name) {
                 edges.entry(name).or_default().insert(dep_name);
             }
-            if name == "mm-core" {
+            if name == "rv-core" {
                 errors.push((manifest.clone(), format!(
-                    "`mm-core` must have zero internal workspace dependencies, found `{dep_name}` ({kind})"
+                    "`rv-core` must have zero internal workspace dependencies, found `{dep_name}` ({kind})"
                 )));
                 continue;
             }
-            if DOMAIN_ENGINE_CRATES.contains(&name) && dep_name == "mm-app" {
+            if DOMAIN_ENGINE_CRATES.contains(&name) && dep_name == "rv-app" {
                 errors.push((
                     manifest.clone(),
-                    format!("`{name}` ({kind} dep) must not cross-depend on `mm-app`"),
+                    format!("`{name}` ({kind} dep) must not cross-depend on `rv-app`"),
                 ));
                 continue;
             }
             if let (Some(src), Some(dst)) = (src_tier, dst_tier)
-                && (dst >= src || dep_name == "mm-ui")
+                && (dst >= src || dep_name == "rv-ui")
             {
-                let reason = if dep_name == "mm-ui" {
-                    "no crate may depend on `mm-ui`"
+                let reason = if dep_name == "rv-ui" {
+                    "no crate may depend on `rv-ui`"
                 } else {
                     "dependencies must flow strictly downward"
                 };
@@ -213,7 +213,7 @@ pub(crate) fn check(root: &Path, _sources: &Sources, metadata: &Metadata, report
     if path.is_file() {
         match fs::read_to_string(&path) {
             Ok(text) => {
-                for forbidden in ["gpui", "mm-ui", "mm-app"] {
+                for forbidden in ["gpui", "rv-ui", "rv-app"] {
                     if let Some(line) = text.lines().position(|line| line.contains(forbidden)) {
                         report.error(
                             root,
@@ -237,23 +237,23 @@ mod tests {
 
     fn valid_meta() -> Value {
         json!({"packages": [
-            {"name": "mm-core", "dependencies": []},
-            {"name": "mm-taglib", "dependencies": []},
-            {"name": "mm-i18n", "dependencies": [{"name": "mm-core", "kind": null}]},
-            {"name": "mm-db", "dependencies": [{"name": "mm-core", "kind": null}]},
-            {"name": "mm-secrets", "dependencies": [{"name": "mm-core", "kind": null}]},
-            {"name": "mm-media", "dependencies": [{"name": "mm-core", "kind": null}, {"name": "mm-db", "kind": null}]},
-            {"name": "mm-audio", "dependencies": [{"name": "mm-core", "kind": null}]},
-            {"name": "mm-ai", "dependencies": [{"name": "mm-core", "kind": null}]},
-            {"name": "mm-app", "dependencies": [{"name": "mm-core", "kind": null}, {"name": "mm-media", "kind": null}]},
-            {"name": "mm-ui-kit", "dependencies": [
-                {"name": "mm-core", "kind": null}, {"name": "mm-i18n", "kind": null}, {"name": "gpui-kit", "kind": null}
+            {"name": "rv-core", "dependencies": []},
+            {"name": "rv-taglib", "dependencies": []},
+            {"name": "rv-i18n", "dependencies": [{"name": "rv-core", "kind": null}]},
+            {"name": "rv-db", "dependencies": [{"name": "rv-core", "kind": null}]},
+            {"name": "rv-secrets", "dependencies": [{"name": "rv-core", "kind": null}]},
+            {"name": "rv-media", "dependencies": [{"name": "rv-core", "kind": null}, {"name": "rv-db", "kind": null}]},
+            {"name": "rv-audio", "dependencies": [{"name": "rv-core", "kind": null}]},
+            {"name": "rv-ai", "dependencies": [{"name": "rv-core", "kind": null}]},
+            {"name": "rv-app", "dependencies": [{"name": "rv-core", "kind": null}, {"name": "rv-media", "kind": null}]},
+            {"name": "rv-ui-kit", "dependencies": [
+                {"name": "rv-core", "kind": null}, {"name": "rv-i18n", "kind": null}, {"name": "gpui-kit", "kind": null}
             ]},
-            {"name": "mm-plugin-api", "dependencies": [
-                {"name": "mm-ui-kit", "kind": null}, {"name": "gpui-kit", "kind": null}
+            {"name": "rv-plugin-api", "dependencies": [
+                {"name": "rv-ui-kit", "kind": null}, {"name": "gpui-kit", "kind": null}
             ]},
-            {"name": "mm-ui", "dependencies": [
-                {"name": "mm-app", "kind": null}, {"name": "mm-ui-kit", "kind": null}, {"name": "gpui-kit", "kind": null}
+            {"name": "rv-ui", "dependencies": [
+                {"name": "rv-app", "kind": null}, {"name": "rv-ui-kit", "kind": null}, {"name": "gpui-kit", "kind": null}
             ]}
         ]})
     }
@@ -277,31 +277,31 @@ mod tests {
     }
 
     #[test]
-    fn ui_kit_may_use_gpui_and_sits_below_mm_ui() {
+    fn ui_kit_may_use_gpui_and_sits_below_rv_ui() {
         let mut meta = valid_meta();
         let errors = validate_metadata(&meta);
         assert!(errors.is_empty(), "{errors:?}");
 
-        add_dep(&mut meta, "mm-ui-kit", "mm-ui", Value::Null);
+        add_dep(&mut meta, "rv-ui-kit", "rv-ui", Value::Null);
         let errors = validate_metadata(&meta);
         assert!(
             errors.iter().any(|(_, error)| error
-                .contains("layering violation: `mm-ui-kit` (tier 4) depends on `mm-ui` (tier 7")),
+                .contains("layering violation: `rv-ui-kit` (tier 4) depends on `rv-ui` (tier 7")),
             "{errors:?}"
         );
     }
 
     #[test]
-    fn plugin_api_sits_between_kit_and_mm_ui() {
+    fn plugin_api_sits_between_kit_and_rv_ui() {
         let mut meta = valid_meta();
         let errors = validate_metadata(&meta);
         assert!(errors.is_empty(), "{errors:?}");
 
-        add_dep(&mut meta, "mm-plugin-api", "mm-ui", Value::Null);
+        add_dep(&mut meta, "rv-plugin-api", "rv-ui", Value::Null);
         let errors = validate_metadata(&meta);
         assert!(
             errors.iter().any(|(_, error)| error.contains(
-                "layering violation: `mm-plugin-api` (tier 5) depends on `mm-ui` (tier 7, kind=normal)"
+                "layering violation: `rv-plugin-api` (tier 5) depends on `rv-ui` (tier 7, kind=normal)"
             )),
             "{errors:?}"
         );
@@ -311,29 +311,29 @@ mod tests {
     fn plugin_crates_are_tier_six_and_isolated() {
         let mut meta = valid_meta();
         meta["packages"].as_array_mut().unwrap().extend([
-            json!({"name": "mm-plugin-foo", "dependencies": []}),
-            json!({"name": "mm-plugin-bar", "dependencies": []}),
+            json!({"name": "rv-plugin-foo", "dependencies": []}),
+            json!({"name": "rv-plugin-bar", "dependencies": []}),
         ]);
-        for dependency in ["mm-plugin-api", "mm-ui-kit", "mm-media", "gpui-kit"] {
-            add_dep(&mut meta, "mm-plugin-foo", dependency, Value::Null);
+        for dependency in ["rv-plugin-api", "rv-ui-kit", "rv-media", "gpui-kit"] {
+            add_dep(&mut meta, "rv-plugin-foo", dependency, Value::Null);
         }
-        assert_eq!(tier("mm-plugin-foo"), Some(6));
+        assert_eq!(tier("rv-plugin-foo"), Some(6));
         let errors = validate_metadata(&meta);
         assert!(errors.is_empty(), "{errors:?}");
 
         for (dependency, kind) in [
-            ("mm-ui", "normal"),
-            ("mm-plugin-bar", "normal"),
-            ("mm-ui", "dev"),
+            ("rv-ui", "normal"),
+            ("rv-plugin-bar", "normal"),
+            ("rv-ui", "dev"),
         ] {
-            add_dep(&mut meta, "mm-plugin-foo", dependency, json!(kind));
+            add_dep(&mut meta, "rv-plugin-foo", dependency, json!(kind));
         }
         let errors = validate_metadata(&meta);
         assert_eq!(errors.len(), 3, "{errors:?}");
         for (dependency, kind) in [
-            ("mm-ui", "normal"),
-            ("mm-plugin-bar", "normal"),
-            ("mm-ui", "dev"),
+            ("rv-ui", "normal"),
+            ("rv-plugin-bar", "normal"),
+            ("rv-ui", "dev"),
         ] {
             assert!(
                 errors
@@ -349,7 +349,7 @@ mod tests {
     fn gpui_leak() {
         for kind in [Value::Null, json!("dev"), json!("build")] {
             let mut meta = valid_meta();
-            add_dep(&mut meta, "mm-app", "gpui-kit", kind);
+            add_dep(&mut meta, "rv-app", "gpui-kit", kind);
             assert!(
                 validate_metadata(&meta)
                     .iter()
@@ -361,7 +361,7 @@ mod tests {
     #[test]
     fn core_dep() {
         let mut meta = valid_meta();
-        add_dep(&mut meta, "mm-core", "mm-db", Value::Null);
+        add_dep(&mut meta, "rv-core", "rv-db", Value::Null);
         let errors = validate_metadata(&meta);
         assert!(
             errors
@@ -371,28 +371,28 @@ mod tests {
         assert!(
             errors
                 .iter()
-                .any(|(_, error)| error.contains("mm-core -> mm-db -> mm-core"))
+                .any(|(_, error)| error.contains("rv-core -> rv-db -> rv-core"))
         );
     }
 
     #[test]
     fn app_cross() {
         let mut meta = valid_meta();
-        add_dep(&mut meta, "mm-media", "mm-app", Value::Null);
+        add_dep(&mut meta, "rv-media", "rv-app", Value::Null);
         assert!(
             validate_metadata(&meta)
                 .iter()
-                .any(|(_, error)| error.contains("must not cross-depend on `mm-app`"))
+                .any(|(_, error)| error.contains("must not cross-depend on `rv-app`"))
         );
     }
 
     #[test]
     fn engine_peers_and_upward_edges_are_rejected() {
         for (name, dep) in [
-            ("mm-media", "mm-audio"),
-            ("mm-audio", "mm-ai"),
-            ("mm-ai", "mm-media"),
-            ("mm-taglib", "mm-core"),
+            ("rv-media", "rv-audio"),
+            ("rv-audio", "rv-ai"),
+            ("rv-ai", "rv-media"),
+            ("rv-taglib", "rv-core"),
         ] {
             let mut meta = valid_meta();
             add_dep(&mut meta, name, dep, json!("dev"));
@@ -414,7 +414,7 @@ mod tests {
                 "name": "xtask", "dependencies": [{"name": "proc-macro2"}, {"name": "serde_json"}]
             }));
         assert!(validate_metadata(&meta).is_empty());
-        add_dep(&mut meta, "mm-ui", "xtask", json!("build"));
+        add_dep(&mut meta, "rv-ui", "xtask", json!("build"));
         assert!(
             validate_metadata(&meta)
                 .iter()
@@ -429,7 +429,7 @@ mod tests {
         let errors = validate_metadata(&meta);
         assert!(errors.iter().any(
             |(_, error)| error.contains("missing expected workspace crates")
-                && error.contains("mm-core")
+                && error.contains("rv-core")
         ));
         assert!(
             errors
@@ -459,13 +459,13 @@ mod tests {
 
     #[test]
     fn ui_dependencies_are_forbidden_even_from_ui_itself() {
-        for name in ["mm-ui", "mm-app"] {
+        for name in ["rv-ui", "rv-app"] {
             let mut meta = valid_meta();
-            add_dep(&mut meta, name, "mm-ui", Value::Null);
+            add_dep(&mut meta, name, "rv-ui", Value::Null);
             assert!(
                 validate_metadata(&meta)
                     .iter()
-                    .any(|(_, error)| error.contains("no crate may depend on `mm-ui`"))
+                    .any(|(_, error)| error.contains("no crate may depend on `rv-ui`"))
             );
         }
     }

@@ -2,11 +2,11 @@
 //!
 //! The tables match `src/components/settings/provider-helpers.ts`.
 
-use mm_core::{
+use rv_core::{
     Locale, ProviderKind, ProviderSummary, ReasoningEffort, RpcErrorCode, RpcErrorPayload,
     resolve_default_reasoning_effort, resolve_supported_reasoning_efforts,
 };
-use mm_i18n::{t, t_args};
+use rv_i18n::{t, t_args};
 /// Wire value stored in provider options under `"api"`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(
@@ -207,7 +207,7 @@ pub(super) fn supports_api_dialect(kind: ProviderKind) -> bool {
     matches!(kind, ProviderKind::Openai | ProviderKind::OpenaiCompatible)
 }
 
-pub(super) use mm_ai::UrlProblem;
+pub(super) use rv_ai::UrlProblem;
 
 /// Validate a provider base URL with the service's rules. `None` means it can be saved.
 #[cfg_attr(
@@ -222,7 +222,7 @@ pub fn base_url_problem(
     raw_url: &str,
     allow_insecure_http: bool,
 ) -> Option<UrlProblem> {
-    mm_ai::provider_base_url_problem(kind, raw_url, allow_insecure_http)
+    rv_ai::provider_base_url_problem(kind, raw_url, allow_insecure_http)
 }
 
 /// Localized provider base-URL error. `text` resolves a catalog key.

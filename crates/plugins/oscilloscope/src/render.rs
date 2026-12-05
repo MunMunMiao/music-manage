@@ -6,9 +6,9 @@
 use std::rc::Rc;
 
 use gpui_kit::{Hsla, SharedString};
-use mm_audio::analysis::OscilloscopeFrame;
-use mm_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
-use mm_ui_kit::theme::{MeterPalette, metrics};
+use rv_audio::analysis::OscilloscopeFrame;
+use rv_ui_kit::components::{PlotPainter, PlotPoint, PlotRect, PlotTextAlign};
+use rv_ui_kit::theme::{MeterPalette, metrics};
 
 use crate::state::ScopeViewMode;
 

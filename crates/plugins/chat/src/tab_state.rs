@@ -1,4 +1,4 @@
-use mm_core::{ReasoningEffort, TabRecord};
+use rv_core::{ReasoningEffort, TabRecord};
 use serde::{Deserialize, Serialize};
 
 #[cfg_attr(
@@ -31,7 +31,7 @@ impl ChatTabState {
         if record.plugin != CHAT_PLUGIN {
             return None;
         }
-        let state: Self = mm_plugin_api::decode_state(&record.state);
+        let state: Self = rv_plugin_api::decode_state(&record.state);
         if state.conversation_id.is_some_and(|id| id <= 0)
             || state.provider_id.is_some_and(|id| id <= 0)
         {

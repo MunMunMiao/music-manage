@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::settings::blocking_rpc;
-use mm_plugin_api::tasks::{spawn_task, spawn_task_with_app};
+use rv_plugin_api::tasks::{spawn_task, spawn_task_with_app};
 
 #[cfg_attr(
     not(feature = "test-support"),
@@ -205,7 +205,7 @@ pub(in crate::settings) fn save_edit(
         return;
     }
     let locale = state.services().locale(cx);
-    let text = move |key: &str| mm_i18n::t(locale, key).to_owned();
+    let text = move |key: &str| rv_i18n::t(locale, key).to_owned();
     let name = read_input(&view.mcp.edit_name, cx).trim().to_owned();
     let url = read_input(&view.mcp.edit_url, cx);
     if !validate_server_form(view, &name, &url, cx) {
@@ -581,7 +581,7 @@ pub(in crate::settings) fn start_oauth(view: &mut McpPage, id: i64, cx: &mut Con
             let Some(request) = request else { return };
             let result = result.unwrap_or_else(|error| {
                 Err(RpcErrorPayload::new(
-                    mm_core::RpcErrorCode::Internal,
+                    rv_core::RpcErrorCode::Internal,
                     error.to_string(),
                     None,
                 ))

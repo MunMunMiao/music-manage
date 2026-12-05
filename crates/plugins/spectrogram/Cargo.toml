@@ -1,10 +1,10 @@
 [package]
-name = "mm-plugin-spectrogram"
+name = "rv-plugin-spectrogram"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "Offline Spek-style acoustic spectrogram analyzer and multi-track comparator plugin for Music Manage."
+description = "Offline Spek-style acoustic spectrogram analyzer and multi-track comparator plugin for Reelvox."
 
 [features]
 test-support = []
@@ -13,11 +13,11 @@ test-support = []
 cosmic-text.workspace = true
 gpui-kit.workspace = true
 image.workspace = true
-mm-audio.workspace = true
-mm-core.workspace = true
-mm-db.workspace = true
-mm-plugin-api.workspace = true
-mm-ui-kit.workspace = true
+rv-audio.workspace = true
+rv-core.workspace = true
+rv-db.workspace = true
+rv-plugin-api.workspace = true
+rv-ui-kit.workspace = true
 rfd.workspace = true
 serde.workspace = true
 tracing.workspace = true

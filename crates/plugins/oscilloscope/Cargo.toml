@@ -1,20 +1,20 @@
 [package]
-name = "mm-plugin-oscilloscope"
+name = "rv-plugin-oscilloscope"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
-description = "Real-time audio oscilloscope and X-Y stereo vectorscope plugin for Music Manage."
+description = "Real-time audio oscilloscope and X-Y stereo vectorscope plugin for Reelvox."
 
 [features]
 test-support = []
 
 [dependencies]
 gpui-kit.workspace = true
-mm-audio.workspace = true
-mm-core.workspace = true
-mm-plugin-api.workspace = true
-mm-ui-kit.workspace = true
+rv-audio.workspace = true
+rv-core.workspace = true
+rv-plugin-api.workspace = true
+rv-ui-kit.workspace = true
 serde.workspace = true
 
 [dev-dependencies]

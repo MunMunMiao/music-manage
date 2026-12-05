@@ -4,14 +4,14 @@ use std::path::PathBuf;
 
 use futures::StreamExt as _;
 #[cfg(any(test, feature = "test-support"))]
-use mm_core::RpcErrorPayload;
-use mm_media::TranscodeTracksRequest;
+use rv_core::RpcErrorPayload;
+use rv_media::TranscodeTracksRequest;
 
 use super::*;
 
 #[cfg(any(test, feature = "test-support"))]
 pub async fn transcode_with_progress(
-    app: &mm_app::AppService,
+    app: &rv_app::AppService,
     request: TranscodeTracksRequest,
     mut progress: impl FnMut(usize, Option<String>),
     cancel_after_publish: bool,
@@ -89,7 +89,7 @@ impl TranscodeView {
         if queue.target_track_ids.is_empty() {
             return;
         }
-        let dest = mm_core::js_trim(&self.dest_text).to_owned();
+        let dest = rv_core::js_trim(&self.dest_text).to_owned();
         let mut seen = HashSet::new();
         let ids = queue
             .target_track_ids

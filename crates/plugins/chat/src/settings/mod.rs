@@ -14,10 +14,10 @@ use gpui_kit::{
     AnyView, App, AppContext, Context, Entity, EntityInputHandler, FocusHandle, Focusable,
     ScrollHandle, WeakEntity, Window,
 };
-use mm_core::{RpcErrorCode, RpcErrorPayload, SkillSourceKind};
-use mm_plugin_api::settings::SettingsPage;
-use mm_plugin_api::tasks::{spawn_blocking_with_app, spawn_task_with_app};
-use mm_plugin_api::{PluginHost, SettingsSearchContribution};
+use rv_core::{RpcErrorCode, RpcErrorPayload, SkillSourceKind};
+use rv_plugin_api::settings::SettingsPage;
+use rv_plugin_api::tasks::{spawn_blocking_with_app, spawn_task_with_app};
+use rv_plugin_api::{PluginHost, SettingsSearchContribution};
 
 use mcp::page::McpPage;
 use providers::page::ProvidersPage;
@@ -37,7 +37,7 @@ pub(crate) mod test_support {
     };
     pub use super::providers::{ProviderPane, page::ProvidersPage};
     pub use super::skills::{SkillFilter, SkillsPane, focus_skill, page::SkillsPage};
-    pub use mm_ai::UrlProblem;
+    pub use rv_ai::UrlProblem;
 }
 
 pub(crate) fn page(

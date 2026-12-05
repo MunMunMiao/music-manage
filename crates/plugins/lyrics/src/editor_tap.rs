@@ -8,10 +8,10 @@ use gpui_kit::{
     AnyElement, App, FocusHandle, FontWeight, IntoElement, KeyDownEvent, ParentElement,
     SharedString, Styled, Window, div,
 };
-use mm_media::lyrics::LrcLine;
-use mm_plugin_api::PluginHost;
-use mm_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant};
-use mm_ui_kit::theme::{MonoTheme, metrics};
+use rv_media::lyrics::LrcLine;
+use rv_plugin_api::PluginHost;
+use rv_ui_kit::components::{MonoButton, MonoButtonSize, MonoButtonVariant};
+use rv_ui_kit::theme::{MonoTheme, metrics};
 
 /// Callbacks the workbench invokes; all mutate the owning view.
 pub(crate) struct TapHandlers {
@@ -216,7 +216,7 @@ pub(crate) fn render_tap_editor(
                         .id(SharedString::from(format!("lyrics-tap-time-{index}")))
                         .test_support()
                         .flex_shrink_0()
-                        .font_family(mm_ui_kit::theme::mono_font_family(cx))
+                        .font_family(rv_ui_kit::theme::mono_font_family(cx))
                         .text_size(metrics::FONT_SIZE_XS)
                         .text_color(if line.time_ms.is_some() {
                             theme.accent

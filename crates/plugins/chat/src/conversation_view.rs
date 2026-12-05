@@ -22,7 +22,7 @@ impl CompactedContext {
     )]
     pub fn completed_tokens(
         &self,
-        messages: &[mm_ai::StoredMessage],
+        messages: &[rv_ai::StoredMessage],
         portable: Option<&context_checkpoint::PortableCheckpoint>,
     ) -> i64 {
         let tool_end = self.tool_result_id.as_deref().and_then(|id| {
@@ -55,7 +55,7 @@ pub(super) struct ContextMeterCheckpoint {
 }
 
 pub(super) fn checkpoint_context_tokens(
-    messages: &[mm_ai::StoredMessage],
+    messages: &[rv_ai::StoredMessage],
     checkpoint: Option<&ContextMeterCheckpoint>,
     portable: Result<Option<&context_checkpoint::PortableCheckpoint>, &()>,
 ) -> i64 {

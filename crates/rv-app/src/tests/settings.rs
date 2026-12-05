@@ -1,0 +1,589 @@
+use std::io::Read;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use rv_core::{
+    AppSettings, BackendEvent, PlaybackMode, PlaybackSettings, RpcErrorCode, SettingsKey,
+    SettingsPatch, SettingsResetParams,
+};
+use serde_json::json;
+
+use super::support::open_app;
+use crate::AppService;
+
+#[test]
+fn playback_cache_and_reset_wait_for_committed_settings_to_apply() {
+    let test = open_app();
+    let app = &test.app;
+    let playback = PlaybackSettings {
+        volume: 0.5,
+        transcode_fallback: false,
+        cache_limit_bytes: Some(65_536),
+        mode: PlaybackMode::RepeatOne,
+    };
+    let player_updates = app.audio_player().subscribe();
+    let wait = Duration::from_secs(5);
+    let reset = thread::scope(|scope| {
+        // Holding the watch borrow stalls player publication after the settings commit.
+        let stalled = player_updates.borrow();
+        let update = scope.spawn(|| {
+            app.set_settings(SettingsPatch {
+                playback: Some(Some(playback)),
+                ..SettingsPatch::default()
+            })
+            .unwrap()
+        });
+        let deadline = Instant::now() + wait;
+        while app.settings_service().get().unwrap().playback != playback {
+            assert!(Instant::now() < deadline, "settings did not commit");
+            thread::sleep(Duration::from_millis(1));
+        }
+
+        let (start_tx, start_rx) = mpsc::sync_channel(0);
+        let (cache_tx, cache_rx) = mpsc::channel();
+        for cache_op in [
+            AppService::playback_cache_clear,
+            AppService::playback_cache_status,
+        ] {
+            let start_tx = start_tx.clone();
+            let cache_tx = cache_tx.clone();
+            scope.spawn(move || {
+                start_tx.send(()).unwrap();
+                cache_tx.send(cache_op(app)).unwrap();
+            });
+        }
+        let reset = scope.spawn(move || {
+            start_tx.send(()).unwrap();
+            app.reset_settings(&SettingsResetParams {
+                keys: vec![SettingsKey::Playback],
+            })
+            .unwrap()
+            .settings
+            .playback
+        });
+        for _ in 0..3 {
+            start_rx.recv_timeout(wait).unwrap();
+        }
+        let early = cache_rx.recv_timeout(Duration::from_millis(100));
+        let committed = app.settings_service().get().unwrap().playback;
+        drop(stalled);
+        assert!(
+            matches!(early, Err(mpsc::RecvTimeoutError::Timeout)),
+            "cache operation completed while the player update was stalled: {early:?}"
+        );
+        assert_eq!(
+            committed, playback,
+            "reset committed before the player update"
+        );
+        assert_eq!(update.join().unwrap().settings.playback, playback);
+        let reset = reset.join().unwrap();
+        assert_eq!(reset, AppSettings::default().playback);
+        for _ in 0..2 {
+            let limit = cache_rx.recv_timeout(wait).unwrap().unwrap().limit_bytes;
+            assert!([playback.cache_limit_bytes, reset.cache_limit_bytes].contains(&Some(limit)));
+        }
+        reset
+    });
+    let player = app.audio_player().state();
+    assert_eq!(player.volume, reset.volume);
+    assert_eq!(player.mode, reset.mode);
+    assert_eq!(app.get_settings().unwrap().playback, reset);
+}
+
+/// Every committed write gets the next revision, returns it with its settings, and carries it
+/// in its `SettingsChanged`, so a reader can tell its own echo and stale reads apart exactly.
+#[test]
+fn settings_revisions_order_writes_and_their_events() {
+    let test = open_app();
+    let app = &test.app;
+    let mut events = app.subscribe_events();
+    let start = app.settings_snapshot().unwrap().revision;
+
+    let written = app
+        .set_settings(SettingsPatch {
+            theme: Some(Some(rv_core::ThemePreference::Dark)),
+            ..SettingsPatch::default()
+        })
+        .unwrap();
+    assert_eq!(written.revision, start + 1);
+    assert_eq!(written.settings.theme, rv_core::ThemePreference::Dark);
+    match events.try_recv().unwrap() {
+        BackendEvent::SettingsChanged(payload) => {
+            assert_eq!(payload.revision, written.revision);
+            assert_eq!(payload.keys, [SettingsKey::Theme]);
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+    assert_eq!(
+        app.settings_snapshot().unwrap(),
+        written,
+        "a read sees the write's revision"
+    );
+
+    // A write that changes nothing still commits (and orders) but emits nothing.
+    let unchanged = app.set_settings(SettingsPatch::default()).unwrap();
+    assert_eq!(unchanged.revision, start + 2);
+    assert!(events.try_recv().is_err());
+
+    let reset = app
+        .reset_settings(&SettingsResetParams {
+            keys: vec![SettingsKey::Theme],
+        })
+        .unwrap();
+    assert_eq!(reset.revision, start + 3);
+    match events.try_recv().unwrap() {
+        BackendEvent::SettingsChanged(payload) => assert_eq!(payload.revision, reset.revision),
+        other => panic!("unexpected {other:?}"),
+    }
+
+    // Concurrent writers get distinct, gap-free revisions, each echoed by its own event.
+    let locales = [
+        rv_core::Locale::ZhHans,
+        rv_core::Locale::Ja,
+        rv_core::Locale::Fr,
+    ];
+    let mut returned = thread::scope(|scope| {
+        let writers = (0..8)
+            .map(|index| {
+                scope.spawn(move || {
+                    app.set_settings(SettingsPatch {
+                        locale: Some(Some(locales[index % locales.len()])),
+                        library: (index % 2 == 0).then(|| {
+                            let mut library = AppSettings::default().library;
+                            library.auto_size_columns = index % 4 == 0;
+                            Some(library)
+                        }),
+                        ..SettingsPatch::default()
+                    })
+                    .unwrap()
+                    .revision
+                })
+            })
+            .collect::<Vec<_>>();
+        writers
+            .into_iter()
+            .map(|writer| writer.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    returned.sort_unstable();
+    assert_eq!(returned, (start + 4..start + 12).collect::<Vec<_>>());
+    let mut echoed = Vec::new();
+    while let Ok(event) = events.try_recv() {
+        if let BackendEvent::SettingsChanged(payload) = event {
+            echoed.push(payload.revision);
+        }
+    }
+    assert!(echoed.iter().all(|revision| returned.contains(revision)));
+    assert_eq!(app.settings_snapshot().unwrap().revision, start + 11);
+}
+
+#[tokio::test]
+async fn settings_recover_reset_and_diagnostics_zip_redacts_secrets() {
+    let test = open_app();
+    test.app
+        .repo()
+        .set_setting("locale", "{")
+        .expect("corrupt locale");
+    test.app
+        .repo()
+        .set_setting("theme", "\"not-a-theme\"")
+        .expect("invalid theme");
+    let settings = test.app.dispatch("settings.get", json!({})).await.unwrap();
+    assert_eq!(settings["locale"], "en-US");
+    assert_eq!(settings["theme"], "system");
+
+    let mut events = test.app.subscribe_events();
+    let ignored = test
+        .app
+        .dispatch("settings.set", json!({"locale": null, "theme": null}))
+        .await
+        .unwrap();
+    assert_eq!(ignored["locale"], "en-US");
+    assert!(events.try_recv().is_err());
+
+    let updated = test
+        .app
+        .dispatch("settings.set", json!({"locale": "zh-Hans"}))
+        .await
+        .unwrap();
+    assert_eq!(updated["locale"], "zh-Hans");
+    assert!(
+        updated["revision"]
+            .as_u64()
+            .is_some_and(|revision| revision > ignored["revision"].as_u64().unwrap()),
+        "the RPC result carries the write's revision"
+    );
+    match events.recv().await.expect("settings event") {
+        BackendEvent::SettingsChanged(payload) => {
+            assert!(payload.keys.contains(&rv_core::SettingsKey::Locale));
+            assert_eq!(Some(payload.revision), updated["revision"].as_u64());
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+
+    let reset = test
+        .app
+        .dispatch("settings.reset", json!({"keys": ["locale"]}))
+        .await
+        .unwrap();
+    assert_eq!(reset["locale"], "en-US");
+    match events.recv().await.expect("reset event") {
+        BackendEvent::SettingsChanged(payload) => {
+            assert!(payload.keys.contains(&rv_core::SettingsKey::Locale));
+        }
+        other => panic!("unexpected {other:?}"),
+    }
+
+    let invalid = test
+        .app
+        .dispatch(
+            "settings.set",
+            json!({"playback": {"volume": 2.0, "transcodeFallback": true, "cacheLimitBytes": 1}}),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(invalid.code, RpcErrorCode::InvalidArgument);
+
+    let secret = "Bearer abc.def-token sk-1234567890abcdef AIza1234567890abcdef x-api-key=super-secret http://x.test/cb?token=abcdef";
+    test.app
+        .dispatch(
+            "app.logFrontend",
+            json!({
+                "level": "error",
+                "source": "ui",
+                "message": secret,
+                "detail": secret
+            }),
+        )
+        .await
+        .unwrap();
+    let status = test
+        .app
+        .dispatch("app.logsStatus", json!({}))
+        .await
+        .unwrap();
+    assert!(status["fileCount"].as_i64().unwrap() >= 1);
+    assert!(status["dir"].as_str().unwrap().contains("logs"));
+
+    let exported = test
+        .app
+        .dispatch("app.exportDiagnostics", json!({}))
+        .await
+        .unwrap();
+    let path = exported["path"].as_str().unwrap();
+    let file = std::fs::File::open(path).unwrap();
+    let mut archive = zip::ZipArchive::new(file).unwrap();
+    let mut names = Vec::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        let name = entry.name().expect("zip name").into_owned();
+        let mut text = String::new();
+        entry.read_to_string(&mut text).unwrap();
+        assert!(!text.contains("abc.def-token"), "{name}");
+        assert!(!text.contains("sk-1234567890abcdef"), "{name}");
+        assert!(!text.contains("AIza1234567890abcdef"), "{name}");
+        assert!(!text.contains("super-secret"), "{name}");
+        assert!(!text.contains("token=abcdef"), "{name}");
+        names.push(name);
+    }
+    assert!(names.iter().any(|name| name == "system-info.json"));
+    assert!(
+        names
+            .iter()
+            .any(|name| name.starts_with("logs/app-") && name.ends_with(".jsonl"))
+    );
+}
+
+#[test]
+fn settings_get_and_set_avoid_redundant_sqlite_queries() {
+    let test = open_app();
+    let app = &test.app;
+    let mut workspace = rv_core::WorkspaceState::default();
+    workspace.docks.right.size = 420;
+    app.set_settings(SettingsPatch {
+        workspace: Some(Some(workspace.clone())),
+        theme: Some(Some(rv_core::ThemePreference::Dark)),
+        ..SettingsPatch::default()
+    })
+    .unwrap();
+
+    app.reset_telemetry();
+    let loaded = app.get_settings().unwrap();
+    assert_eq!(loaded.workspace.docks.right.size, 420);
+    assert_eq!(loaded.theme, rv_core::ThemePreference::Dark);
+    let snap_get = app.telemetry_snapshot();
+    assert_eq!(
+        snap_get.sqlite.query_count, 1,
+        "get_settings must execute a single SQLite query, got {snap_get:?}"
+    );
+
+    app.reset_telemetry();
+    let updated = app
+        .set_settings(SettingsPatch {
+            locale: Some(Some(rv_core::Locale::ZhHans)),
+            ..SettingsPatch::default()
+        })
+        .unwrap();
+    assert_eq!(updated.settings.locale, rv_core::Locale::ZhHans);
+    assert_eq!(updated.settings.workspace.docks.right.size, 420);
+    let snap_set = app.telemetry_snapshot();
+    assert_eq!(
+        snap_set.sqlite.query_count, 1,
+        "set_settings without workspace patch must execute a single SQLite query, got {snap_set:?}"
+    );
+}
+
+#[test]
+fn resolve_cover_reuses_cover_hash_hits_disk_meta_and_skips_coverless_tracks() {
+    use std::collections::BTreeMap;
+    use std::time::UNIX_EPOCH;
+
+    use super::support::{convert, write_wav};
+    use crate::AppServiceConfig;
+    use rv_db::NewTrack;
+    use rv_taglib::{TaglibPictureInput, TaglibWriteOptions, write_audio_metadata};
+
+    let dir = tempfile::tempdir().unwrap();
+    let music = dir.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    let seed_wav = music.join("seed.wav");
+    write_wav(&seed_wav, 200);
+    let flac_a = music.join("a.flac");
+    let flac_b = music.join("b.flac");
+    let flac_plain = music.join("plain.flac");
+    convert(&seed_wav, &flac_a, &["-c:a", "flac"]);
+    std::fs::copy(&flac_a, &flac_plain).unwrap();
+
+    // Synthesize a distinct 256 KiB payload embedded in both a.flac and b.flac.
+    let mut payload = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    payload.resize(256 * 1024, 0x5A);
+    let full_hash = rv_db::cover_hash(&payload);
+    write_audio_metadata(
+        &flac_a,
+        &TaglibWriteOptions {
+            pictures: Some(vec![TaglibPictureInput {
+                data: payload,
+                mime_type: Some("image/png".into()),
+                description: Some("Front".into()),
+                picture_type: Some("Front Cover".into()),
+            }]),
+            ..TaglibWriteOptions::default()
+        },
+    )
+    .unwrap();
+    std::fs::copy(&flac_a, &flac_b).unwrap();
+
+    let make_row = |path: &std::path::Path, has_cover: bool, cover_hash: Option<String>| {
+        let meta = std::fs::metadata(path).unwrap();
+        let mtime = meta
+            .modified()
+            .unwrap()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        NewTrack {
+            path: path.to_string_lossy().into_owned(),
+            track_key: format!("file:{}", path.display()),
+            cue_path: None,
+            cue_track_no: None,
+            cue_start_ms: None,
+            cue_end_ms: None,
+            size: meta.len() as i64,
+            mtime,
+            container: "flac".into(),
+            codec: "flac".into(),
+            duration_ms: 200,
+            bitrate: Some(900),
+            sample_rate: Some(44_100),
+            channels: Some(2),
+            bit_depth: Some(16),
+            title: Some(path.file_stem().unwrap().to_string_lossy().into_owned()),
+            artist: Some("Artist".into()),
+            album: Some("Album".into()),
+            album_artist: Some("Artist".into()),
+            genre: None,
+            year: Some(2025),
+            track_no: None,
+            track_total: None,
+            disc_no: None,
+            disc_total: None,
+            comment: None,
+            has_cover,
+            cover_hash,
+            tags: BTreeMap::new(),
+            writable: true,
+            scan_error: None,
+        }
+    };
+
+    let app = AppService::open(AppServiceConfig::for_testing(dir.path())).unwrap();
+    let report = app
+        .repo()
+        .upsert_tracks(&[
+            make_row(&flac_a, true, Some(full_hash.clone())),
+            make_row(&flac_b, true, Some(full_hash.clone())),
+            make_row(&flac_plain, false, None),
+        ])
+        .unwrap();
+    let id_a = report.track_ids_by_key[&format!("file:{}", flac_a.display())];
+    let id_b = report.track_ids_by_key[&format!("file:{}", flac_b.display())];
+    let id_plain = report.track_ids_by_key[&format!("file:{}", flac_plain.display())];
+
+    app.reset_telemetry();
+    // 1. Coverless track at matching size/mtime must short-circuit without cache misses.
+    assert!(app.resolve_cover(id_plain).unwrap().is_none());
+    assert_eq!(app.cover_cache().telemetry().misses, 0);
+
+    // 2. Shared cover hash across a.flac -> b.flac must extract only once (1 miss + deduped).
+    let cov_a = app.resolve_cover(id_a).unwrap().expect("cover a");
+    let cov_b = app.resolve_cover(id_b).unwrap().expect("cover b");
+    assert_eq!(cov_a.version, cov_b.version);
+    assert_eq!(cov_a.mime, "image/png");
+    let cold_telem = app.cover_cache().telemetry();
+    assert_eq!(
+        cold_telem.misses, 1,
+        "shared hash must not re-run TagLib: {cold_telem:?}"
+    );
+    assert!(
+        cold_telem.deduped_reads >= 1,
+        "expected cover_hash dedup for second track: {cold_telem:?}"
+    );
+    assert!(
+        app.telemetry_snapshot()
+            .operation("db.get_tracks")
+            .is_none(),
+        "resolve_cover should avoid fetching full 39-col TrackDetail"
+    );
+
+    drop(app);
+
+    // 3. Reopen cold AppService against warm disk cache: must serve meta.json hit without loading
+    //    the 256 KiB image buffer into memory LRU!
+    let reopened = AppService::open(AppServiceConfig::for_testing(dir.path())).unwrap();
+    let warm_cov = reopened
+        .resolve_cover(id_a)
+        .unwrap()
+        .expect("warm disk cover");
+    assert_eq!(warm_cov.version, cov_a.version);
+    assert_eq!(warm_cov.mime, "image/png");
+    let warm_telem = reopened.cover_cache().telemetry();
+    assert_eq!(warm_telem.hits, 1);
+    assert_eq!(warm_telem.misses, 0);
+    assert_eq!(
+        warm_telem.memory_entries, 0,
+        "warm disk get_cover_file should not hydrate original bytes into memory LRU: {warm_telem:?}"
+    );
+}
+
+#[test]
+fn query_tracks_table_loads_past_500_in_single_pass_while_get_tracks_retains_full_tags() {
+    use std::collections::BTreeMap;
+
+    let test = open_app();
+    let app = &test.app;
+    let total_tracks = 620i64;
+    let batch: Vec<rv_db::NewTrack> = (1..=total_tracks)
+        .map(|idx| {
+            let mut tags = BTreeMap::new();
+            tags.insert("COMPOSER".to_owned(), vec!["J. S. Bach".to_owned()]);
+            tags.insert("CUSTOM_TAG".to_owned(), vec![format!("payload-{idx}")]);
+            rv_db::NewTrack {
+                path: format!("/music/table-wire-{idx:04}.flac"),
+                track_key: format!("file:/music/table-wire-{idx:04}.flac"),
+                cue_path: None,
+                cue_track_no: None,
+                cue_start_ms: None,
+                cue_end_ms: None,
+                size: 1024 + idx,
+                mtime: 1_700_000_000 + idx,
+                container: "flac".to_owned(),
+                codec: "flac".to_owned(),
+                duration_ms: 180_000,
+                bitrate: Some(900),
+                sample_rate: Some(44_100),
+                channels: Some(2),
+                bit_depth: Some(16),
+                title: Some(format!("Wire Track {idx:03}")),
+                artist: Some("Wire Artist".to_owned()),
+                album: Some("Wire Album".to_owned()),
+                album_artist: None,
+                genre: Some("Classical".to_owned()),
+                year: Some(2026),
+                track_no: Some(idx),
+                track_total: Some(total_tracks),
+                disc_no: Some(1),
+                disc_total: Some(1),
+                comment: Some(format!("comment-{idx}")),
+                tags,
+                has_cover: false,
+                cover_hash: None,
+                writable: true,
+                scan_error: None,
+            }
+        })
+        .collect();
+    let report = app.repo().upsert_tracks(&batch).unwrap();
+    let first_id = report.track_ids_by_key["file:/music/table-wire-0001.flac"];
+
+    app.reset_telemetry();
+    let table_page = app
+        .query_tracks_table(&rv_core::LibraryQuery::default())
+        .unwrap();
+    assert_eq!(table_page.total, total_tracks);
+    assert_eq!(table_page.rows.len(), total_tracks as usize);
+    let snap = app.telemetry_snapshot();
+    assert_eq!(
+        snap.operation("db.query_tracks")
+            .map(|op| op.call_count)
+            .unwrap_or(0),
+        1,
+        "query_tracks_table must load >500 rows in a single pass"
+    );
+    assert!(
+        snap.operation("db.get_tracks").is_none(),
+        "table query must never invoke get_tracks"
+    );
+
+    let light = app
+        .get_tracks_with_options(
+            &rv_core::TrackIdsParams {
+                ids: vec![first_id],
+            },
+            rv_db::TrackQueryOptions::table(),
+        )
+        .unwrap();
+    assert_eq!(light.len(), 1);
+    assert!(light[0].tags.is_empty());
+    assert!(light[0].comment.is_none());
+
+    let full = app
+        .get_tracks(&rv_core::TrackIdsParams {
+            ids: vec![first_id],
+        })
+        .unwrap();
+    assert_eq!(full.len(), 1);
+    assert_eq!(full[0].tags["COMPOSER"], ["J. S. Bach"]);
+    assert_eq!(full[0].tags["CUSTOM_TAG"], ["payload-1"]);
+    assert_eq!(full[0].comment.as_deref(), Some("comment-1"));
+}
+
+#[test]
+fn diagnostics_export_writes_into_the_chosen_folder() {
+    let test = open_app();
+    let chosen = test.dir.path().join("chosen");
+    std::fs::create_dir_all(&chosen).expect("chosen folder");
+    let exported = test
+        .app
+        .export_diagnostics_to(&chosen)
+        .expect("export to the chosen folder");
+    let path = std::path::Path::new(&exported.path);
+    assert_eq!(path.parent(), Some(chosen.as_path()));
+    assert!(path.is_file());
+    assert_eq!(
+        std::fs::metadata(path).expect("bundle").len() as i64,
+        exported.size_bytes
+    );
+    let default = test.app.export_diagnostics().expect("default export");
+    assert!(std::path::Path::new(&default.path).starts_with(test.app.diagnostics_dir()));
+}
