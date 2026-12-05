@@ -180,6 +180,10 @@ pub struct TrackLyricsSnapshot {
     pub sidecar_path: Option<PathBuf>,
     pub embedded: Option<LoadedLyrics>,
     pub sidecar: Option<LoadedLyrics>,
+    /// Extra lyrics property keys found on disk (such as `LYRICS:<DESC>` from ID3v2 `USLT`
+    /// frames with non-empty descriptions or literal `USLT`) so saving clears them cleanly.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_embedded_keys: Vec<String>,
 }
 
 impl TrackLyricsSnapshot {
@@ -710,6 +714,44 @@ fn property_value<'a>(properties: &'a BTreeMap<String, Vec<String>>, key: &str) 
         .map(String::as_str)
 }
 
+/// Matches `LYRICS:<DESC>` (TagLib ID3v2 described `USLT`) and `LYRICS-<LANG>` (FFmpeg
+/// Vorbis/ID3 language-suffixed keys such as `lyrics-eng` / `lyrics-xxx`).
+fn is_prefixed_lyrics_key(key: &str) -> bool {
+    const COLON: &[u8] = b"LYRICS:";
+    const HYPHEN: &[u8] = b"LYRICS-";
+    let bytes = key.as_bytes();
+    (bytes.len() > COLON.len() && bytes[..COLON.len()].eq_ignore_ascii_case(COLON))
+        || (bytes.len() > HYPHEN.len() && bytes[..HYPHEN.len()].eq_ignore_ascii_case(HYPHEN))
+}
+
+fn prefixed_lyrics_value(properties: &BTreeMap<String, Vec<String>>) -> Option<&str> {
+    properties
+        .iter()
+        .filter(|(key, _)| is_prefixed_lyrics_key(key))
+        .find_map(|(_, values)| values.iter().find(|value| !value.trim().is_empty()))
+        .map(String::as_str)
+}
+
+fn collect_extra_lyrics_keys(properties: &BTreeMap<String, Vec<String>>) -> Vec<String> {
+    properties
+        .keys()
+        .filter(|key| {
+            let upper = key.to_ascii_uppercase();
+            is_prefixed_lyrics_key(&upper)
+                || matches!(
+                    upper.as_str(),
+                    "USLT"
+                        | "SYNCED LYRICS"
+                        | "UNSYNCED LYRICS"
+                        | "UNSYNCHRONIZEDLYRICS"
+                        | "SYNCHRONIZEDLYRICS"
+                        | "SYNCHRONISEDLYRICS"
+                )
+        })
+        .cloned()
+        .collect()
+}
+
 fn loaded(kind: LyricsKind, tag_label: &str, text: &str) -> LoadedLyrics {
     LoadedLyrics {
         source: LyricsSourceKind::Embedded,
@@ -719,70 +761,100 @@ fn loaded(kind: LyricsKind, tag_label: &str, text: &str) -> LoadedLyrics {
     }
 }
 
+fn loaded_auto(tag_label: &str, text: &str) -> LoadedLyrics {
+    let kind = if has_valid_timestamps(text) {
+        LyricsKind::Synced
+    } else {
+        LyricsKind::Unsynced
+    };
+    loaded(kind, tag_label, text)
+}
+
 /// The embedded lyrics a file exposes, with synced tags preferred over unsynced ones.
 fn extract_embedded_lyrics(
     container: &str,
     codec: &str,
     properties: &BTreeMap<String, Vec<String>>,
 ) -> Option<LoadedLyrics> {
-    let synced = property_value(properties, "SYNCEDLYRICS");
+    let synced = property_value(properties, "SYNCEDLYRICS")
+        .or_else(|| property_value(properties, "SYNCED LYRICS"))
+        .or_else(|| property_value(properties, "SYNCHRONIZEDLYRICS"))
+        .or_else(|| property_value(properties, "SYNCHRONISEDLYRICS"));
     let lyrics = property_value(properties, "LYRICS");
+    let lyrics_prefixed = prefixed_lyrics_value(properties);
+    let literal_uslt = property_value(properties, "USLT");
     let unsynced = property_value(properties, "UNSYNCEDLYRICS")
-        .or_else(|| property_value(properties, "UNSYNCHRONISEDLYRICS"));
+        .or_else(|| property_value(properties, "UNSYNCED LYRICS"))
+        .or_else(|| property_value(properties, "UNSYNCHRONISEDLYRICS"))
+        .or_else(|| property_value(properties, "UNSYNCHRONIZEDLYRICS"));
 
     match format_family(container, codec) {
         FormatFamily::Id3v2 => {
             if let Some(text) = synced {
                 return Some(loaded(LyricsKind::Synced, "SYLT", text));
             }
-            if let Some(text) = lyrics {
-                let kind = if has_valid_timestamps(text) {
-                    LyricsKind::Synced
-                } else {
-                    LyricsKind::Unsynced
-                };
-                return Some(loaded(kind, "USLT", text));
+            if let Some(text) = lyrics.or(lyrics_prefixed).or(literal_uslt) {
+                return Some(loaded_auto("USLT", text));
             }
-            unsynced.map(|text| loaded(LyricsKind::Unsynced, "UNSYNCEDLYRICS", text))
+            unsynced.map(|text| loaded_auto("UNSYNCEDLYRICS", text))
         }
         FormatFamily::VorbisApe => {
             if let Some(text) = synced {
                 return Some(loaded(LyricsKind::Synced, "SYNCEDLYRICS", text));
             }
-            if let Some(text) = lyrics
+            if let Some(text) = lyrics.or(lyrics_prefixed)
                 && has_valid_timestamps(text)
             {
                 return Some(loaded(LyricsKind::Synced, "LYRICS", text));
             }
-            if let Some(text) = unsynced {
-                return Some(loaded(LyricsKind::Unsynced, "UNSYNCEDLYRICS", text));
+            if let Some(text) = literal_uslt
+                && has_valid_timestamps(text)
+            {
+                return Some(loaded(LyricsKind::Synced, "USLT", text));
             }
-            lyrics.map(|text| loaded(LyricsKind::Unsynced, "LYRICS", text))
+            if let Some(text) = unsynced {
+                return Some(loaded_auto("UNSYNCEDLYRICS", text));
+            }
+            if let Some(text) = literal_uslt {
+                return Some(loaded(LyricsKind::Unsynced, "USLT", text));
+            }
+            lyrics
+                .or(lyrics_prefixed)
+                .map(|text| loaded(LyricsKind::Unsynced, "LYRICS", text))
         }
         FormatFamily::Mp4 => {
-            if let Some(text) = lyrics
+            if let Some(text) = synced {
+                return Some(loaded_auto("SYNCEDLYRICS", text));
+            }
+            if let Some(text) = lyrics.or(lyrics_prefixed)
                 && has_valid_timestamps(text)
             {
                 return Some(loaded(LyricsKind::Synced, "©lyr", text));
             }
-            if let Some(text) = unsynced {
-                return Some(loaded(LyricsKind::Unsynced, "UNSYNCEDLYRICS", text));
+            if let Some(text) = literal_uslt
+                && has_valid_timestamps(text)
+            {
+                return Some(loaded(LyricsKind::Synced, "USLT", text));
             }
-            lyrics.map(|text| loaded(LyricsKind::Unsynced, "©lyr", text))
+            if let Some(text) = lyrics.or(lyrics_prefixed) {
+                return Some(loaded(LyricsKind::Unsynced, "©lyr", text));
+            }
+            if let Some(text) = unsynced {
+                return Some(loaded_auto("UNSYNCEDLYRICS", text));
+            }
+            literal_uslt.map(|text| loaded(LyricsKind::Unsynced, "USLT", text))
         }
         FormatFamily::Asf => {
             if let Some(text) = synced {
                 return Some(loaded(LyricsKind::Synced, "WM/Lyrics_Synchronised", text));
             }
-            if let Some(text) = lyrics {
-                let kind = if has_valid_timestamps(text) {
-                    LyricsKind::Synced
-                } else {
-                    LyricsKind::Unsynced
-                };
-                return Some(loaded(kind, "WM/Lyrics", text));
+            if let Some(text) = lyrics.or(lyrics_prefixed) {
+                return Some(loaded_auto("WM/Lyrics", text));
             }
-            unsynced.map(|text| loaded(LyricsKind::Unsynced, "UNSYNCEDLYRICS", text))
+            if let Some(text) = literal_uslt {
+                return Some(loaded_auto("USLT", text));
+            }
+            unsynced.map(|text| loaded_auto("UNSYNCEDLYRICS", text))
         }
     }
 }
@@ -795,8 +867,8 @@ fn embedded_label(family: FormatFamily, kind: LyricsKind) -> &'static str {
         (FormatFamily::Id3v2, LyricsKind::Unsynced) => "USLT",
         (FormatFamily::VorbisApe, LyricsKind::Synced) => "LYRICS",
         (FormatFamily::VorbisApe, LyricsKind::Unsynced) => "UNSYNCEDLYRICS",
-        (FormatFamily::Mp4, LyricsKind::Synced) => "©lyr",
-        (FormatFamily::Mp4, LyricsKind::Unsynced) => "UNSYNCEDLYRICS",
+        (FormatFamily::Mp4, LyricsKind::Synced) => "SYNCEDLYRICS",
+        (FormatFamily::Mp4, LyricsKind::Unsynced) => "©lyr",
         (FormatFamily::Asf, LyricsKind::Synced) => "WM/Lyrics_Synchronised",
         (FormatFamily::Asf, LyricsKind::Unsynced) => "WM/Lyrics",
     }
@@ -868,6 +940,7 @@ fn embedded_fields_for(
                 clear(&mut fields, "SYNCEDLYRICS");
             }
             FormatFamily::Mp4 => {
+                clear(&mut fields, "SYNCEDLYRICS");
                 clear(&mut fields, "LYRICS");
                 clear(&mut fields, "UNSYNCEDLYRICS");
             }
@@ -894,7 +967,8 @@ fn embedded_fields_for(
                 clear(&mut fields, "SYNCEDLYRICS");
             }
             FormatFamily::Mp4 => {
-                set(&mut fields, "LYRICS", raw_text.to_owned());
+                set(&mut fields, "SYNCEDLYRICS", raw_text.to_owned());
+                clear(&mut fields, "LYRICS");
                 clear(&mut fields, "UNSYNCEDLYRICS");
             }
         },
@@ -918,8 +992,9 @@ fn embedded_fields_for(
                     clear(&mut fields, "UNSYNCHRONISEDLYRICS");
                 }
                 FormatFamily::Mp4 => {
-                    set(&mut fields, "UNSYNCEDLYRICS", plain);
-                    clear(&mut fields, "LYRICS");
+                    set(&mut fields, "LYRICS", plain);
+                    clear(&mut fields, "SYNCEDLYRICS");
+                    clear(&mut fields, "UNSYNCEDLYRICS");
                 }
             }
         }
@@ -1046,6 +1121,11 @@ pub fn plan_lyrics_write(
         LyricsSaveTarget::EmbeddedOnly | LyricsSaveTarget::EmbeddedAndSidecar
     ) {
         plan.embedded_fields = embedded_fields_for(family, kind, raw_text, is_empty);
+        for extra_key in &snapshot.extra_embedded_keys {
+            plan.embedded_fields
+                .entry(extra_key.clone())
+                .or_insert(FieldAction::Clear);
+        }
     }
     plan.sidecar_op = sidecar_op_for(save_target, kind, raw_text, is_empty);
     plan.target_badge = target_badge(snapshot, family, kind, save_target, is_empty);
@@ -1073,12 +1153,14 @@ fn load_track_lyrics_blocking(
     let mut container = detail.row.container.clone();
     let mut codec = detail.row.codec.clone();
     let mut embedded = None;
+    let mut extra_embedded_keys = Vec::new();
     let mut audio_error = None;
     if !is_cue {
         match read_audio_tags_and_properties(audio_path) {
             Ok(summary) => {
                 container = summary.container;
                 codec = summary.codec;
+                extra_embedded_keys = collect_extra_lyrics_keys(&summary.properties);
                 embedded = extract_embedded_lyrics(&container, &codec, &summary.properties);
             }
             Err(error) => audio_error = Some(error.to_string()),
@@ -1117,6 +1199,7 @@ fn load_track_lyrics_blocking(
         sidecar_path: Some(sidecar_path),
         embedded,
         sidecar,
+        extra_embedded_keys,
     })
 }
 
@@ -1209,6 +1292,7 @@ mod tests {
             sidecar_path: Some(PathBuf::from("/music/song.lrc")),
             embedded: None,
             sidecar: None,
+            extra_embedded_keys: Vec::new(),
         }
     }
 
@@ -1221,6 +1305,7 @@ mod tests {
             sidecar_path: Some(PathBuf::from("/music/Album.track01.lrc")),
             embedded: None,
             sidecar: None,
+            extra_embedded_keys: Vec::new(),
         }
     }
 
@@ -1659,14 +1744,27 @@ mod tests {
         assert_eq!(set_value(&flac_unsync, "UNSYNCEDLYRICS"), Some("plain"));
         assert!(is_clear(&flac_unsync, "LYRICS"));
 
-        let m4a = plan_lyrics_write(
+        let m4a_sync = plan_lyrics_write(
             &snapshot("m4a", "aac"),
             LyricsKind::Synced,
             raw,
             LyricsSaveTarget::EmbeddedOnly,
         );
-        assert_eq!(m4a.target_badge, "©lyr");
-        assert_eq!(set_value(&m4a, "LYRICS"), Some(raw));
+        assert_eq!(m4a_sync.target_badge, "SYNCEDLYRICS");
+        assert_eq!(set_value(&m4a_sync, "SYNCEDLYRICS"), Some(raw));
+        assert!(is_clear(&m4a_sync, "LYRICS"));
+        assert!(is_clear(&m4a_sync, "UNSYNCEDLYRICS"));
+
+        let m4a_unsync = plan_lyrics_write(
+            &snapshot("m4a", "aac"),
+            LyricsKind::Unsynced,
+            "plain",
+            LyricsSaveTarget::EmbeddedOnly,
+        );
+        assert_eq!(m4a_unsync.target_badge, "©lyr");
+        assert_eq!(set_value(&m4a_unsync, "LYRICS"), Some("plain"));
+        assert!(is_clear(&m4a_unsync, "SYNCEDLYRICS"));
+        assert!(is_clear(&m4a_unsync, "UNSYNCEDLYRICS"));
 
         let wma = plan_lyrics_write(
             &snapshot("wma", "wmav2"),
@@ -2100,5 +2198,99 @@ mod tests {
 
         undo_edit_batch(&db, saved.edit_batch_id).await.unwrap();
         assert!(!sidecar.exists());
+    }
+
+    #[tokio::test]
+    async fn mp3_described_uslt_and_literal_uslt_keys_are_read_and_cleared_on_save() {
+        let scratch = Scratch::new();
+        let mp3 = make_mp3(&scratch, "described_uslt.mp3");
+        // TagLib maps USLT frames with non-empty ASCII description (e.g. "ENG") to "LYRICS:ENG".
+        mm_taglib::write_audio_metadata(
+            &mp3,
+            &mm_taglib::TaglibWriteOptions {
+                properties: Some(BTreeMap::from([
+                    ("TITLE".to_string(), vec!["Described USLT".to_string()]),
+                    (
+                        "LYRICS:ENG".to_string(),
+                        vec!["[00:02.00]From described USLT".to_string()],
+                    ),
+                ])),
+                pictures: None,
+                id3v2_version: Some(4),
+            },
+        )
+        .unwrap();
+
+        let db = open_db();
+        let track_id = seed_track(&db, &mp3);
+        let loaded = load_track_lyrics(&db, track_id).await.unwrap();
+        let embedded = loaded
+            .embedded
+            .as_ref()
+            .expect("USLT with description should be read");
+        assert_eq!(embedded.tag_label, "USLT");
+        assert_eq!(embedded.kind, LyricsKind::Synced);
+        assert_eq!(embedded.text, "[00:02.00]From described USLT");
+        assert!(loaded.extra_embedded_keys.iter().any(|k| k == "LYRICS:ENG"));
+
+        // Saving Synced migrates to SYLT and removes the old LYRICS:ENG USLT frame.
+        save_track_lyrics(
+            &db,
+            scratch.dir.path(),
+            track_id,
+            LyricsKind::Synced,
+            "[00:03.00]Now in SYLT",
+            LyricsSaveTarget::EmbeddedOnly,
+        )
+        .await
+        .unwrap();
+        let props = read_audio_metadata(&mp3).unwrap().properties;
+        assert!(props.contains_key("SYNCEDLYRICS"));
+        assert!(!props.contains_key("LYRICS:ENG"));
+
+        // Also check literal USLT / UNSYNCHRONIZEDLYRICS extraction on FLAC.
+        let flac_props = BTreeMap::from([("USLT".to_string(), vec!["FLAC USLT line".to_string()])]);
+        let flac_loaded = extract_embedded_lyrics("flac", "flac", &flac_props).unwrap();
+        assert_eq!(flac_loaded.tag_label, "USLT");
+        assert_eq!(flac_loaded.kind, LyricsKind::Unsynced);
+        assert_eq!(flac_loaded.text, "FLAC USLT line");
+
+        let us_spelled = BTreeMap::from([(
+            "UNSYNCHRONIZEDLYRICS".to_string(),
+            vec!["US spelling".to_string()],
+        )]);
+        let us_loaded = extract_embedded_lyrics("flac", "flac", &us_spelled).unwrap();
+        assert_eq!(us_loaded.kind, LyricsKind::Unsynced);
+        assert_eq!(us_loaded.text, "US spelling");
+
+        // foo_openlyrics space-separated keys and FFmpeg hyphenated language keys.
+        let space_unsync = BTreeMap::from([(
+            "UNSYNCED LYRICS".to_string(),
+            vec!["foobar plain".to_string()],
+        )]);
+        let loaded_space = extract_embedded_lyrics("flac", "flac", &space_unsync).unwrap();
+        assert_eq!(loaded_space.kind, LyricsKind::Unsynced);
+        assert_eq!(loaded_space.text, "foobar plain");
+
+        let space_sync = BTreeMap::from([(
+            "SYNCED LYRICS".to_string(),
+            vec!["[00:04.00]foobar synced".to_string()],
+        )]);
+        let loaded_space_sync = extract_embedded_lyrics("flac", "flac", &space_sync).unwrap();
+        assert_eq!(loaded_space_sync.kind, LyricsKind::Synced);
+        assert_eq!(loaded_space_sync.text, "[00:04.00]foobar synced");
+
+        let ffmpeg_lang = BTreeMap::from([(
+            "LYRICS-ENG".to_string(),
+            vec!["[00:05.00]ffmpeg transcode".to_string()],
+        )]);
+        let loaded_ffmpeg = extract_embedded_lyrics("flac", "flac", &ffmpeg_lang).unwrap();
+        assert_eq!(loaded_ffmpeg.kind, LyricsKind::Synced);
+        assert_eq!(loaded_ffmpeg.text, "[00:05.00]ffmpeg transcode");
+        assert!(
+            collect_extra_lyrics_keys(&ffmpeg_lang)
+                .iter()
+                .any(|k| k == "LYRICS-ENG")
+        );
     }
 }

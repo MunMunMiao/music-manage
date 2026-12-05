@@ -631,9 +631,26 @@ struct StringsOwner {
 //   UNSYNCEDLYRICS -> MP4 freeform ----:com.apple.iTunes:UNSYNCEDLYRICS.
 // FLAC/OGG/... keep their own Xiph fields and are not intercepted.
 constexpr const char* kSyncedLyricsKey = "SYNCEDLYRICS";
+constexpr const char* kLyricsKey = "LYRICS";
+constexpr const char* kLyricsPrefix = "LYRICS:";
 constexpr const char* kUnsyncedLyricsKey = "UNSYNCEDLYRICS";
+constexpr const char* kMp4SyncedLyricsKey =
+    "----:com.apple.iTunes:SYNCEDLYRICS";
+constexpr const char* kMp4SyncedLyricsAliases[] = {
+    "----:com.apple.iTunes:SYNCEDLYRICS",
+    "----:com.apple.iTunes:SYNCED LYRICS",
+    "----:com.apple.iTunes:SYNCHRONIZEDLYRICS",
+    "----:com.apple.iTunes:SYNCHRONISEDLYRICS",
+};
 constexpr const char* kMp4UnsyncedLyricsKey =
     "----:com.apple.iTunes:UNSYNCEDLYRICS";
+constexpr const char* kMp4UnsyncedLyricsAliases[] = {
+    "----:com.apple.iTunes:UNSYNCEDLYRICS",
+    "----:com.apple.iTunes:UNSYNCED LYRICS",
+    "----:com.apple.iTunes:UNSYNCHRONIZEDLYRICS",
+    "----:com.apple.iTunes:UNSYNCHRONISEDLYRICS",
+    "----:com.apple.iTunes:USLT",
+};
 constexpr const char* kAsfSyncedLyricsKey = "WM/Lyrics_Synchronised";
 
 struct SynchedEntry {
@@ -945,7 +962,47 @@ ByteVector encode_asf_synced_lyrics(const std::vector<SynchedEntry>& entries,
   return data;
 }
 
+bool has_lyrics_property(const PropertyMap& properties) {
+  for (const auto& [key, values] : properties) {
+    if (values.isEmpty()) {
+      continue;
+    }
+    const String upper = key.upper();
+    if (upper != kLyricsKey && !upper.startsWith(kLyricsPrefix)) {
+      continue;
+    }
+    for (const String& value : values) {
+      if (!value.stripWhiteSpace().isEmpty()) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// ID3v2 USLT frames whose description is non-ASCII or contains '=' cannot be
+// represented as a TagLib PropertyMap key, so asProperties() drops them into
+// unsupportedData. Collect them here so reads still surface their text and
+// writes keep them untouched during unrelated edits.
+std::vector<ID3v2::UnsynchronizedLyricsFrame*> unsupported_uslt_frames(
+    ID3v2::Tag* tag) {
+  std::vector<ID3v2::UnsynchronizedLyricsFrame*> frames;
+  if (!tag) {
+    return frames;
+  }
+  for (ID3v2::Frame* raw : tag->frameList("USLT")) {
+    auto* frame = dynamic_cast<ID3v2::UnsynchronizedLyricsFrame*>(raw);
+    if (frame && !frame->text().stripWhiteSpace().isEmpty() &&
+        frame->asProperties().isEmpty()) {
+      frames.push_back(frame);
+    }
+  }
+  return frames;
+}
+
 // Native SYLT wins over any stray TXXX:SYNCEDLYRICS that PropertyMap exposes.
+// Dropped non-ASCII-description USLT frames are surfaced as LYRICS when no
+// standard LYRICS / LYRICS:* property is already present.
 void inject_lyrics_properties(const File* raw, PropertyMap& properties) {
   if (ID3v2::Tag* tag = find_id3v2_tag(const_cast<File*>(raw), false)) {
     for (ID3v2::Frame* frame : primary_sylt_frames(tag)) {
@@ -954,19 +1011,43 @@ void inject_lyrics_properties(const File* raw, PropertyMap& properties) {
       if (!entries.empty()) {
         properties.replace(kSyncedLyricsKey,
                            StringList(String(format_synched_entries_to_lrc(
-                                                entries),
-                                            String::UTF8)));
+                                                 entries),
+                                             String::UTF8)));
       }
       break;
+    }
+    if (!has_lyrics_property(properties)) {
+      for (ID3v2::UnsynchronizedLyricsFrame* frame :
+           unsupported_uslt_frames(tag)) {
+        properties.replace(kLyricsKey, StringList(frame->text()));
+        break;
+      }
     }
     return;
   }
   if (const auto* mp4 = dynamic_cast<const MP4::File*>(raw);
-      mp4 && mp4->tag() && mp4->tag()->contains(kMp4UnsyncedLyricsKey)) {
-    const StringList values =
-        mp4->tag()->itemMap().value(kMp4UnsyncedLyricsKey).toStringList();
-    if (!values.isEmpty()) {
-      properties.replace(kUnsyncedLyricsKey, values);
+      mp4 && mp4->tag()) {
+    for (const char* alias : kMp4SyncedLyricsAliases) {
+      if (!mp4->tag()->contains(alias)) {
+        continue;
+      }
+      const StringList values =
+          mp4->tag()->itemMap().value(alias).toStringList();
+      if (!values.isEmpty()) {
+        properties.replace(kSyncedLyricsKey, values);
+        break;
+      }
+    }
+    for (const char* alias : kMp4UnsyncedLyricsAliases) {
+      if (!mp4->tag()->contains(alias)) {
+        continue;
+      }
+      const StringList values =
+          mp4->tag()->itemMap().value(alias).toStringList();
+      if (!values.isEmpty()) {
+        properties.replace(kUnsyncedLyricsKey, values);
+        break;
+      }
     }
     return;
   }
@@ -978,8 +1059,8 @@ void inject_lyrics_properties(const File* raw, PropertyMap& properties) {
       if (decode_asf_synced_lyrics(attr, entries) && !entries.empty()) {
         properties.replace(kSyncedLyricsKey,
                            StringList(String(format_synched_entries_to_lrc(
-                                                entries),
-                                            String::UTF8)));
+                                                 entries),
+                                             String::UTF8)));
         break;
       }
     }
@@ -1045,17 +1126,35 @@ void apply_id3v2_synced_lyrics(File* raw, bool present, const String& value,
   target->addFrame(frame);
 }
 
-void apply_mp4_unsynced_lyrics(MP4::Tag* tag, bool present,
+template <size_t N>
+void apply_mp4_freeform_lyrics(MP4::Tag* tag, const char* canonical,
+                               const char* const (&aliases)[N], bool present,
                                const String& value) {
   if (!tag) {
     return;
   }
-  if (present && !value.isEmpty()) {
+  String existing;
+  for (const char* alias : aliases) {
+    if (!tag->contains(alias)) {
+      continue;
+    }
+    const StringList values = tag->itemMap().value(alias).toStringList();
+    if (!values.isEmpty()) {
+      existing = values[0];
+      break;
+    }
+  }
+  const String incoming = present ? value : String();
+  if (incoming == existing) {
+    return;
+  }
+  for (const char* alias : aliases) {
+    tag->removeItem(alias);
+  }
+  if (!incoming.isEmpty()) {
     StringList values;
-    values.append(value);
-    tag->setItem(kMp4UnsyncedLyricsKey, MP4::Item(values));
-  } else {
-    tag->removeItem(kMp4UnsyncedLyricsKey);
+    values.append(incoming);
+    tag->setItem(canonical, MP4::Item(values));
   }
 }
 
@@ -1395,7 +1494,8 @@ int mm_taglib_set_properties(mm_taglib_file* file,
       }
       const String key = utf8_to_taglib_string(source.key);
       const String upper = key.upper();
-      if ((id3v2_target || asf_target) && upper == kSyncedLyricsKey) {
+      if ((id3v2_target || asf_target || mp4_target) &&
+          upper == kSyncedLyricsKey) {
         synced_present = true;
         if (!values.isEmpty()) {
           synced_value = values[0];
@@ -1416,6 +1516,32 @@ int mm_taglib_set_properties(mm_taglib_file* file,
       map.insert(key, values);
     }
 
+    if (id3v2_target) {
+      if (ID3v2::Tag* tag = find_id3v2_tag(raw, false)) {
+        const auto dropped = unsupported_uslt_frames(tag);
+        if (!dropped.empty()) {
+          bool has_prefixed = false;
+          for (const auto& [k, _] : map) {
+            if (k.upper().startsWith(kLyricsPrefix)) {
+              has_prefixed = true;
+              break;
+            }
+          }
+          if (!has_prefixed && map.contains(kLyricsKey) &&
+              !map[kLyricsKey].isEmpty() &&
+              map[kLyricsKey][0] == dropped.front()->text()) {
+            // Unrelated edit passing back the read-out text of a non-ASCII
+            // description USLT frame: keep the original frame untouched.
+            map.erase(kLyricsKey);
+          } else {
+            for (ID3v2::UnsynchronizedLyricsFrame* frame : dropped) {
+              tag->removeFrame(frame);
+            }
+          }
+        }
+      }
+    }
+
     const PropertyMap ignored = file->ref.setProperties(map);
 
     // Apply the intercepted frames only after setProperties, so its
@@ -1429,8 +1555,13 @@ int mm_taglib_set_properties(mm_taglib_file* file,
                               synced_present, synced_value, unsaved_extra);
     }
     if (mp4_target) {
-      apply_mp4_unsynced_lyrics(static_cast<MP4::File*>(raw)->tag(),
-                                unsynced_present, unsynced_value);
+      MP4::Tag* mp4_tag = static_cast<MP4::File*>(raw)->tag();
+      apply_mp4_freeform_lyrics(mp4_tag, kMp4SyncedLyricsKey,
+                                kMp4SyncedLyricsAliases, synced_present,
+                                synced_value);
+      apply_mp4_freeform_lyrics(mp4_tag, kMp4UnsyncedLyricsKey,
+                                kMp4UnsyncedLyricsAliases, unsynced_present,
+                                unsynced_value);
     }
 
     const size_t count =

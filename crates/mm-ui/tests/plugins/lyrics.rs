@@ -749,7 +749,7 @@ fn lyrics_read_from_lrc_and_save_to_embedded_decoupling_in_ui(cx: &mut TestAppCo
         LyricsSaveTarget::EmbeddedOnly,
     );
 
-    let (_tab, window, _pane) = open_lyrics_tab(&boot, cx, "view", vec![track]);
+    let (tab, window, _pane) = open_lyrics_tab(&boot, cx, "view", vec![track]);
     until(cx, |cx| visible(window, "lyrics-line-0", cx));
     assert!(all_text(window, cx).contains("From sidecar"));
     assert_eq!(window_label(window, "lyrics-source-badge", cx), ".lrc");
@@ -764,7 +764,7 @@ fn lyrics_read_from_lrc_and_save_to_embedded_decoupling_in_ui(cx: &mut TestAppCo
     click(window, "lyrics-tap-row-0", cx);
     click(window, "lyrics-tap-nudge-plus", cx);
     click(window, "lyrics-save-btn", cx);
-    until(cx, |cx| visible(window, "lyrics-edit-toggle", cx));
+    until(cx, |cx| tab_state(&boot, &tab, cx).mode == LyricsMode::View);
 
     let embedded = embedded_lyrics(&boot, cx, track).expect("embedded lyrics written");
     assert_eq!(embedded.kind, LyricsKind::Synced);

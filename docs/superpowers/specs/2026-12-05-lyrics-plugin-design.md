@@ -103,11 +103,11 @@
     - **`SidecarFirst`**：优先读同目录 `<audio_stem>.lrc`，若无则回退读音频内嵌标签；
     - **`EmbeddedOnly`**：仅读音频内嵌标签（忽略 `.lrc`）；
     - **`SidecarOnly`**：仅读同目录 `<audio_stem>.lrc`（忽略内嵌标签）。
-  - **内嵌来源内部优先级**：若外部工具遗留同时存在有轴与无轴两个标签，自动优先读取**有轴标签**，无有轴再读无轴标签：
-    - **ID3v2（MP3 / AIFF / WAV / DSF / TTA）**：有轴优先读 `SYNCEDLYRICS`（`SYLT`），其次含 `[mm:ss]` 的 `LYRICS`（`USLT`）；无轴读不含时间轴的 `LYRICS`（`USLT`），其次 `UNSYNCEDLYRICS` / `UNSYNCHRONISEDLYRICS`。
-    - **FLAC / OGG / Opus / APE / WavPack / MPC**：有轴读 `SYNCEDLYRICS` 或含 `[mm:ss]` 的 `LYRICS`；无轴读 `UNSYNCEDLYRICS` / `UNSYNCHRONISEDLYRICS` 或不含时间轴的 `LYRICS`。
-    - **M4A / MP4 / ALAC**：有轴读含 `[mm:ss]` 的 `LYRICS`（`©lyr`）；无轴读 `UNSYNCEDLYRICS`（freeform `----:com.apple.iTunes:UNSYNCEDLYRICS`）或不含时间轴的 `LYRICS`（`©lyr`）。
-    - **WMA（ASF）**：有轴读 `SYNCEDLYRICS`（`WM/Lyrics_Synchronised`）或含 `[mm:ss]` 的 `LYRICS`（`WM/Lyrics`）；无轴读 `UNSYNCEDLYRICS` 或不含时间轴的 `LYRICS`（`WM/Lyrics`）。
+  - **内嵌来源内部优先级（宽进：覆盖全部官方标准与主流生态别名）**：若外部工具遗留同时存在有轴与无轴两个标签，自动优先读取**有轴标签**，无有轴再读无轴标签：
+    - **ID3v2（MP3 / AIFF / WAV / DSF / TTA）**：有轴优先读 `SYNCEDLYRICS`（`SYLT`）及 `SYNCED LYRICS` / `SYNCHRONIZEDLYRICS` / `SYNCHRONISEDLYRICS`，其次读 `USLT`（含无描述 `LYRICS`、带描述 `LYRICS:<DESC>`、被 `PropertyMap` 丢弃的特殊描述 `USLT` 帧、FFmpeg `LYRICS-<lang>` 与字面 `USLT`，按是否含 `[mm:ss]` 自动判别有轴/无轴），最后回退 `UNSYNCEDLYRICS` / `UNSYNCED LYRICS` / `UNSYNCHRONISEDLYRICS` / `UNSYNCHRONIZEDLYRICS`。
+    - **FLAC / OGG / Opus / APE / WavPack / MPC**：有轴读 `SYNCEDLYRICS` / `SYNCED LYRICS` / `SYNCHRONIZEDLYRICS` / `SYNCHRONISEDLYRICS` 或含 `[mm:ss]` 的 `LYRICS` / `LYRICS:*` / `LYRICS-*` / `USLT`；无轴读 `UNSYNCEDLYRICS` / `UNSYNCED LYRICS` / `UNSYNCHRONISEDLYRICS` / `UNSYNCHRONIZEDLYRICS` / `USLT` 或不含时间轴的 `LYRICS` / `LYRICS:*` / `LYRICS-*`。
+    - **M4A / MP4 / ALAC**：有轴优先读 `SYNCEDLYRICS`（freeform `----:com.apple.iTunes:SYNCEDLYRICS` 及别名），其次含 `[mm:ss]` 的 `©lyr`（`LYRICS`）或 `USLT`；无轴优先读不含时间轴的 `©lyr`（`LYRICS`），其次 freeform `UNSYNCEDLYRICS` / `UNSYNCED LYRICS` / `UNSYNCHRONIZEDLYRICS` / `UNSYNCHRONISEDLYRICS` / `USLT`。
+    - **WMA（ASF）**：有轴读 `SYNCEDLYRICS`（`WM/Lyrics_Synchronised`）或含时间轴的 `LYRICS`（`WM/Lyrics`）；无轴读不含时间轴的 `LYRICS`（`WM/Lyrics`）或 `USLT` / `UNSYNCEDLYRICS` / `UNSYNCED LYRICS`。
 
 #### 互斥写入规则（保存一种，必删另一种）
 保存时根据编辑器所选模式 **`LyricsKind::Synced`** 或 **`LyricsKind::Unsynced`**（若正文全空则为 **清除**），执行严格互斥写入：
@@ -116,7 +116,7 @@
 | :--- | :--- | :--- | :--- |
 | **MP3 / AIFF / WAV / DSF / TTA (ID3v2)** | 写 `SYNCEDLYRICS`（原生 `SYLT`）<br>**删** `LYRICS`（`USLT`）及 `UNSYNCEDLYRICS` | 写 `LYRICS`（原生 `USLT`）<br>**删** `SYNCEDLYRICS`（`SYLT`）及 `UNSYNCEDLYRICS` | **删** `SYNCEDLYRICS` + `LYRICS` + `UNSYNCEDLYRICS` |
 | **FLAC / OGG / Opus / APE / WavPack / MPC** | 写 `LYRICS`<br>**删** `UNSYNCEDLYRICS` / `UNSYNCHRONISEDLYRICS` / `SYNCEDLYRICS` | 写 `UNSYNCEDLYRICS`<br>**删** `LYRICS` / `SYNCEDLYRICS` / `UNSYNCHRONISEDLYRICS` | **删** 上述全部歌词键 |
-| **M4A / MP4 / ALAC** | 写 `LYRICS`（`©lyr`）<br>**删** `UNSYNCEDLYRICS`（freeform） | 写 `UNSYNCEDLYRICS`（freeform）<br>**删** `LYRICS`（`©lyr`） | **删** `LYRICS` + `UNSYNCEDLYRICS` |
+| **M4A / MP4 / ALAC** | 写 `SYNCEDLYRICS`（freeform `----:com.apple.iTunes:SYNCEDLYRICS`）<br>**删** `LYRICS`（`©lyr`）及 `UNSYNCEDLYRICS` 与残留别名 | 写 `LYRICS`（原生 `©lyr`，兼容 Apple Music / iTunes / Poweramp）<br>**删** `SYNCEDLYRICS` 及 `UNSYNCEDLYRICS` 与残留别名 | **删** `SYNCEDLYRICS` + `LYRICS` + `UNSYNCEDLYRICS` 及残留别名 |
 | **WMA (ASF)** | 写 `SYNCEDLYRICS`（二进制 `WM/Lyrics_Synchronised`）<br>**删** `LYRICS`（`WM/Lyrics`） | 写 `LYRICS`（`WM/Lyrics`）<br>**删** `SYNCEDLYRICS`（`WM/Lyrics_Synchronised`） | **删** `SYNCEDLYRICS` + `LYRICS` |
 | **CUE 分轨** | 写入 `<cue_stem>.track<NN>.lrc` | 提示 CUE 仅支持有轴 `.lrc` 旁车（禁保存） | 删除 `<cue_stem>.track<NN>.lrc` |
 

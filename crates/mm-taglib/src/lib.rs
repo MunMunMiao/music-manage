@@ -1797,11 +1797,12 @@ mod tests {
         assert_eq!(read_back.properties["LYRICS"], ["[00:01.583]夜曲"]);
         assert_eq!(read_back.properties["UNSYNCEDLYRICS"], ["plain 歌詞"]);
 
-        // M4A stores ©lyr plus the freeform UNSYNCEDLYRICS item.
+        // M4A stores ©lyr plus freeform SYNCEDLYRICS and UNSYNCEDLYRICS items.
         let m4a_props = BTreeMap::from([
+            ("LYRICS".to_string(), vec!["plain apple lyrics".to_string()]),
             (
-                "LYRICS".to_string(),
-                vec!["[00:02.500]M4A line".to_string()],
+                "SYNCEDLYRICS".to_string(),
+                vec!["[00:02.500]M4A synced line".to_string()],
             ),
             (
                 "UNSYNCEDLYRICS".to_string(),
@@ -1815,8 +1816,22 @@ mod tests {
             written.unsaved_fields
         );
         let read_back = read_audio_metadata(&m4a).unwrap();
-        assert_eq!(read_back.properties["LYRICS"], ["[00:02.500]M4A line"]);
+        assert_eq!(read_back.properties["LYRICS"], ["plain apple lyrics"]);
+        assert_eq!(
+            read_back.properties["SYNCEDLYRICS"],
+            ["[00:02.500]M4A synced line"]
+        );
         assert_eq!(read_back.properties["UNSYNCEDLYRICS"], ["freeform plain"]);
+
+        // Clearing SYNCEDLYRICS and UNSYNCEDLYRICS leaves ©lyr intact.
+        let m4a_unsynced_only =
+            BTreeMap::from([("LYRICS".to_string(), vec!["plain apple lyrics".to_string()])]);
+        let written = write_props(&m4a, &m4a_unsynced_only);
+        assert!(written.unsaved_fields.is_empty());
+        let read_back = read_audio_metadata(&m4a).unwrap();
+        assert_eq!(read_back.properties["LYRICS"], ["plain apple lyrics"]);
+        assert!(!read_back.properties.contains_key("SYNCEDLYRICS"));
+        assert!(!read_back.properties.contains_key("UNSYNCEDLYRICS"));
 
         // ASF: WM/Lyrics_Synchronised BytesType + WM/Lyrics.
         let wma = dir.path().join("lyrics.wma");
@@ -1874,6 +1889,114 @@ mod tests {
                 .unwrap()
                 .properties
                 .contains_key("SYNCEDLYRICS")
+        );
+    }
+
+    #[test]
+    fn mp3_uslt_with_non_ascii_description_is_read_preserved_and_replaceable() {
+        let dir = tempfile::tempdir().unwrap();
+        let wav = dir.path().join("uslt.wav");
+        let mp3 = dir.path().join("uslt.mp3");
+        run_ffmpeg(&[
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+            "-ar",
+            "44100",
+            "-ac",
+            "2",
+            wav.to_str().unwrap(),
+        ]);
+        run_ffmpeg(&[
+            "-y",
+            "-i",
+            wav.to_str().unwrap(),
+            "-c:a",
+            "libmp3lame",
+            "-b:a",
+            "128k",
+            mp3.to_str().unwrap(),
+        ]);
+
+        // Prepend a minimal ID3v2.4 tag with one UTF-8 USLT frame carrying a non-ASCII
+        // description ("歌词"), which TagLib's PropertyMap drops into unsupportedData.
+        let desc = "歌词".as_bytes();
+        let text = "[00:01.00]中文描述 USLT\n第二行".as_bytes();
+        let mut frame_body = Vec::new();
+        frame_body.push(3); // UTF-8
+        frame_body.extend_from_slice(b"chi");
+        frame_body.extend_from_slice(desc);
+        frame_body.push(0); // NUL delimiter
+        frame_body.extend_from_slice(text);
+        let encode_synchsafe = |size: usize| -> [u8; 4] {
+            [
+                ((size >> 21) & 0x7f) as u8,
+                ((size >> 14) & 0x7f) as u8,
+                ((size >> 7) & 0x7f) as u8,
+                (size & 0x7f) as u8,
+            ]
+        };
+        let mut frame = Vec::new();
+        frame.extend_from_slice(b"USLT");
+        frame.extend_from_slice(&encode_synchsafe(frame_body.len()));
+        frame.extend_from_slice(&[0, 0]);
+        frame.extend_from_slice(&frame_body);
+
+        let mut id3 = Vec::new();
+        id3.extend_from_slice(b"ID3");
+        id3.extend_from_slice(&[4, 0, 0]);
+        id3.extend_from_slice(&encode_synchsafe(frame.len()));
+        id3.extend_from_slice(&frame);
+
+        let raw_mp3 = std::fs::read(&mp3).unwrap();
+        let mut combined = id3;
+        combined.extend_from_slice(&raw_mp3);
+        std::fs::write(&mp3, combined).unwrap();
+
+        let meta = read_audio_metadata(&mp3).unwrap();
+        assert_eq!(
+            meta.properties.get("LYRICS:歌词"),
+            Some(&vec!["[00:01.00]中文描述 USLT\n第二行".to_string()])
+        );
+
+        // Unrelated TITLE edit must keep the non-ASCII USLT intact without duplicating.
+        let mut title_edit = meta.properties.clone();
+        title_edit.insert("TITLE".into(), vec!["Keep USLT".into()]);
+        let written = write_audio_metadata(
+            &mp3,
+            &TaglibWriteOptions {
+                properties: Some(title_edit),
+                pictures: None,
+                id3v2_version: Some(4),
+            },
+        )
+        .unwrap();
+        assert!(written.unsaved_fields.is_empty());
+        let after_title = read_audio_metadata(&mp3).unwrap();
+        assert_eq!(after_title.properties["TITLE"], ["Keep USLT"]);
+        assert_eq!(
+            after_title.properties.get("LYRICS:歌词"),
+            Some(&vec!["[00:01.00]中文描述 USLT\n第二行".to_string()])
+        );
+
+        // Clearing LYRICS:歌词 removes the non-ASCII USLT frame cleanly.
+        let mut cleared = after_title.properties.clone();
+        cleared.remove("LYRICS:歌词");
+        write_audio_metadata(
+            &mp3,
+            &TaglibWriteOptions {
+                properties: Some(cleared),
+                pictures: None,
+                id3v2_version: Some(4),
+            },
+        )
+        .unwrap();
+        assert!(
+            !read_audio_metadata(&mp3)
+                .unwrap()
+                .properties
+                .contains_key("LYRICS:歌词")
         );
     }
 
