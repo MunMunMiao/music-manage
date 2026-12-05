@@ -1,6 +1,6 @@
 //! FFmpeg PCM decoding: decode options and errors, the cancel token, and the sidecar stream.
 //!
-//! The `ffmpeg` sidecar is resolved once, by `mm-app` through `mm-media`'s documented lookup
+//! The `ffmpeg` sidecar is resolved once, by `rv-app` through `rv-media`'s documented lookup
 //! order, and reaches this module as [`DecodeOptions::ffmpeg_path`]. This crate never searches
 //! for it.
 

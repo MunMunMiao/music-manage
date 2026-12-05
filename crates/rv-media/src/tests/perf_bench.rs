@@ -282,20 +282,20 @@ fn batch_transcode_tracks_cancel_synchronously_reaps_all_children_and_cleans_tem
                     expected_workers,
                     "expected {expected_workers} concurrent ffmpeg children before cancel"
                 );
-                // Confirm `.mm-tmp-*` and `.mm-reserve` files are actively staged while running.
+                // Confirm `.rv-tmp-*` and `.rv-reserve` files are actively staged while running.
                 let staged_entries: Vec<String> = fs::read_dir(&dest_watch)
                     .unwrap()
                     .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
                     .collect();
                 assert!(
-                    staged_entries.iter().any(|name| name.contains(".mm-tmp-")),
-                    "expected active .mm-tmp-* staging files, got {staged_entries:?}"
+                    staged_entries.iter().any(|name| name.contains(".rv-tmp-")),
+                    "expected active .rv-tmp-* staging files, got {staged_entries:?}"
                 );
                 assert!(
                     staged_entries
                         .iter()
-                        .any(|name| name.ends_with(".mm-reserve")),
-                    "expected active .mm-reserve files, got {staged_entries:?}"
+                        .any(|name| name.ends_with(".rv-reserve")),
+                    "expected active .rv-reserve files, got {staged_entries:?}"
                 );
 
                 cancel_trigger.store(true, Ordering::Relaxed);
@@ -319,7 +319,7 @@ fn batch_transcode_tracks_cancel_synchronously_reaps_all_children_and_cleans_tem
             let spawned_pids = trigger_task.await.unwrap();
             // Immediately upon `transcode_tracks` returning (no extra sleep!), every spawned
             // child must already be killed AND synchronously reaped (`kill -0` returns non-zero),
-            // and `dest_dir` must have zero `.mm-tmp-*` or `.mm-reserve` leftovers.
+            // and `dest_dir` must have zero `.rv-tmp-*` or `.rv-reserve` leftovers.
             for pid in &spawned_pids {
                 let alive_or_zombie = std::process::Command::new("kill")
                     .args(["-0", pid])

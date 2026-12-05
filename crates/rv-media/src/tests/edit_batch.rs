@@ -1368,7 +1368,7 @@ async fn write_gate_serializes_overlapping_paths() {
     use std::task::Poll;
 
     let gate = Arc::new(WriteGate::new());
-    let path = PathBuf::from("/tmp/mm-media-gate-a");
+    let path = PathBuf::from("/tmp/rv-media-gate-a");
     let entered = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let release = Arc::new(tokio::sync::Notify::new());
     let first = {
@@ -1389,7 +1389,7 @@ async fn write_gate_serializes_overlapping_paths() {
     // stay pending for as long as the first holder keeps the shared path.
     let mut second = std::pin::pin!(async {
         let _guards = gate
-            .acquire_paths([path, PathBuf::from("/tmp/mm-media-gate-b")])
+            .acquire_paths([path, PathBuf::from("/tmp/rv-media-gate-b")])
             .await;
         entered.fetch_add(10, std::sync::atomic::Ordering::SeqCst);
     });
@@ -1745,7 +1745,7 @@ async fn batch_rules_preview_apply_and_large_worklist() {
 
     let mut dummies = Vec::new();
     for index in 0..501 {
-        dummies.push(dummy_track(&format!("/tmp/mm-dummy-{index}.flac")));
+        dummies.push(dummy_track(&format!("/tmp/rv-dummy-{index}.flac")));
     }
     let report = repo.upsert_tracks(&dummies).unwrap();
     let ids = report

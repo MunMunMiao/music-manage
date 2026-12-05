@@ -1081,7 +1081,7 @@ impl AgentService {
 fn build_system_prompt(params: &AgentStreamStartParams) -> String {
     let mut out = String::with_capacity(384);
     out.push_str(
-        "You are the Music Manage desktop assistant. Use the library and MCP tools to inspect tracks, fix metadata tags cleanly, import files, manage playlists, and run audio workflows safely.\n",
+        "You are the Reelvox desktop assistant. Use the library and MCP tools to inspect tracks, fix metadata tags cleanly, import files, manage playlists, and run audio workflows safely.\n",
     );
     if let Some(worklist_id) = params.worklist_id {
         let _ = writeln!(out, "Target worklistId: {worklist_id}.");

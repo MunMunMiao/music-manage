@@ -194,49 +194,43 @@ pub fn apply_shell_command(command: ShellCommand, state: &Entity<WorkbenchState>
     }
 }
 
-/// `RV_DATA_DIR`, or the platform directory with the legacy `library.db` fallback.
+/// `RV_DATA_DIR`, or the Reelvox platform data directory.
 pub fn resolve_data_dir() -> PathBuf {
     resolve_data_dir_with(std::env::var_os("RV_DATA_DIR"), platform_data_dir())
 }
 
 /// Resolve the data directory from an explicit env value and a platform base.
 ///
-/// A non-empty `env_dir` wins. Otherwise the target is `base/music-manage-data`,
-/// unless that directory is missing and `base/library.db` already exists.
+/// A non-empty `env_dir` wins. Otherwise use `base` directly.
 pub fn resolve_data_dir_with(env_dir: Option<std::ffi::OsString>, base: PathBuf) -> PathBuf {
     if let Some(dir) = env_dir.filter(|dir| !dir.is_empty()) {
         return PathBuf::from(dir);
     }
-    let target = base.join("music-manage-data");
-    if !target.exists() && base.join("library.db").exists() {
-        base
-    } else {
-        target
-    }
+    base
 }
 
 #[cfg(target_os = "macos")]
 fn platform_data_dir() -> PathBuf {
-    home_dir().join("Library/Application Support/music-manage")
+    home_dir().join("Library/Application Support/reelvox")
 }
 
 #[cfg(target_os = "windows")]
 fn platform_data_dir() -> PathBuf {
     if let Some(appdata) = std::env::var_os("APPDATA").filter(|value| !value.is_empty()) {
-        return PathBuf::from(appdata).join("music-manage");
+        return PathBuf::from(appdata).join("reelvox");
     }
     if let Some(local) = std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty()) {
-        return PathBuf::from(local).join("music-manage");
+        return PathBuf::from(local).join("reelvox");
     }
-    PathBuf::from("music-manage")
+    PathBuf::from("reelvox")
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
 fn platform_data_dir() -> PathBuf {
     if let Some(xdg) = std::env::var_os("XDG_DATA_HOME").filter(|value| !value.is_empty()) {
-        return PathBuf::from(xdg).join("music-manage");
+        return PathBuf::from(xdg).join("reelvox");
     }
-    home_dir().join(".local/share/music-manage")
+    home_dir().join(".local/share/reelvox")
 }
 
 // Only the macOS and Linux data-directory paths call this; Windows resolves APPDATA instead.

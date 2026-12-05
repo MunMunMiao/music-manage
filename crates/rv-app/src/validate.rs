@@ -466,7 +466,7 @@ pub(crate) fn batch_request(params: &Value) -> Result<BatchEditRequest, RpcError
     Ok(parsed)
 }
 
-/// Batch rules for `edit.batchPreview` / `edit.batchApply`: `mm-media`'s validator owns the
+/// Batch rules for `edit.batchPreview` / `edit.batchApply`: `rv-media`'s validator owns the
 /// rule bounds; this words its error as the RPC layer always has and adds the wire bound that
 /// an auto-number start is a JavaScript-safe integer, like every other RPC integer.
 pub(crate) fn validate_batch_rules(rules: &[BatchRule]) -> Result<(), RpcErrorPayload> {
@@ -1624,7 +1624,7 @@ mod workspace_tests {
             cover: rv_core::SelectionCoverSummary {
                 kind: SelectionCoverKind::Mixed,
                 sample_track_id: Some(42),
-                preview_url: Some("mm-media://cover/42".to_owned()),
+                preview_url: Some("rv-media://cover/42".to_owned()),
             },
             shared_fields,
         };

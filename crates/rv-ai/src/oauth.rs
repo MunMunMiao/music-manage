@@ -617,7 +617,7 @@ impl<'a> McpOAuthProvider<'a> {
         })?;
         validate_oauth_endpoint(endpoint)?;
         let mut body = json!({
-            "client_name": format!("Music Manage ({})", self.server_name),
+            "client_name": format!("Reelvox ({})", self.server_name),
             "redirect_uris": [redirect_url],
             "grant_types": ["authorization_code", "refresh_token"],
             "response_types": ["code"],
@@ -1267,7 +1267,7 @@ fn handle_callback_request(
     }
     (
         200,
-        "<html><body><h1>Authorization complete</h1><p>You may return to Music Manage.</p></body></html>",
+        "<html><body><h1>Authorization complete</h1><p>You may return to Reelvox.</p></body></html>",
         Some(Ok(code)),
     )
 }

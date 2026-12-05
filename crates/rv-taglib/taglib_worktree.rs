@@ -59,7 +59,7 @@ fn is_pinned_source(source: &Path, pin: &str) -> bool {
 ///
 /// ```text
 /// error C1083: Cannot open source file:
-///   '\\?\D:\a\music-manage\music-manage\taglib\taglib\mpeg\mpegfile.cpp': No such file or directory
+///   '\\?\D:\a\reelvox\reelvox\taglib\taglib\mpeg\mpegfile.cpp': No such file or directory
 /// ```
 ///
 /// The files are present; only the prefix makes them unreachable to MSBuild. UNC paths survive
@@ -143,8 +143,8 @@ mod verbatim_tests {
     #[test]
     fn strips_the_prefix_that_breaks_msbuild() {
         assert_eq!(
-            toolchain_visible(PathBuf::from(r"\\?\D:\a\music-manage\taglib")),
-            PathBuf::from(r"D:\a\music-manage\taglib")
+            toolchain_visible(PathBuf::from(r"\\?\D:\a\reelvox\taglib")),
+            PathBuf::from(r"D:\a\reelvox\taglib")
         );
         assert_eq!(
             toolchain_visible(PathBuf::from(r"\\?\UNC\server\share\taglib")),
@@ -155,8 +155,8 @@ mod verbatim_tests {
     #[test]
     fn leaves_ordinary_paths_alone() {
         assert_eq!(
-            toolchain_visible(PathBuf::from(r"D:\a\music-manage\taglib")),
-            PathBuf::from(r"D:\a\music-manage\taglib")
+            toolchain_visible(PathBuf::from(r"D:\a\reelvox\taglib")),
+            PathBuf::from(r"D:\a\reelvox\taglib")
         );
         assert_eq!(
             toolchain_visible(PathBuf::from(r"\\server\share\taglib")),

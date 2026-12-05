@@ -651,7 +651,7 @@ impl EventBridgeGauges {
     }
 }
 
-/// Shared lock-free / low-contention metrics registry across `mm-db` and `mm-app`.
+/// Shared lock-free / low-contention metrics registry across `rv-db` and `rv-app`.
 pub struct InvocationMetricsRegistry {
     slow_call_threshold_us: AtomicU64,
     slow_call_hook: RwLock<Option<std::sync::Arc<SlowCallHook>>>,

@@ -507,7 +507,7 @@ async fn popout_manager_docks_back_and_shell_records_windows() {
     test.app
         .dispatch(
             "windows.openImageViewer",
-            json!({"src": "mm-media://cover/1", "title": "Cover"}),
+            json!({"src": "rv-media://cover/1", "title": "Cover"}),
         )
         .await
         .unwrap();
@@ -672,7 +672,7 @@ async fn image_viewer_rpc_accepts_safe_sources_and_rejects_paths_before_callback
     std::fs::write(&image, super::support::TINY_PNG).unwrap();
     std::fs::write(&fake, b"not a PNG").unwrap();
     for src in [
-        "mm-media://cover/1?version=abc".to_owned(),
+        "rv-media://cover/1?version=abc".to_owned(),
         "data:image/png;base64,iVBORw0KGgo=".to_owned(),
         "data:image/jpeg;base64,/9j/".to_owned(),
         "data:image/jpg;base64,/9j/".to_owned(),
@@ -703,10 +703,10 @@ async fn image_viewer_rpc_accepts_safe_sources_and_rejects_paths_before_callback
         "data:image/;base64,iVBORw0KGgo=".to_owned(),
         "data:image/png;base64,".to_owned(),
         "data:image/png;base64,!invalid".to_owned(),
-        "mm-media://audio/1".to_owned(),
-        "mm-media://cover/1/../../2".to_owned(),
-        "mm-media://cover/1%2F2".to_owned(),
-        "mm-media://cover/9007199254740992".to_owned(),
+        "rv-media://audio/1".to_owned(),
+        "rv-media://cover/1/../../2".to_owned(),
+        "rv-media://cover/1%2F2".to_owned(),
+        "rv-media://cover/9007199254740992".to_owned(),
         fake.to_string_lossy().into_owned(),
         format!("{}/../sample image.PNG", test.dir.path().display()),
     ] {
@@ -764,7 +764,7 @@ fn production_shell_validates_before_running_custom_hooks() {
     );
     assert!(
         hooks
-            .reveal_in_file_manager(&std::env::temp_dir().join("..").join("music-manage"))
+            .reveal_in_file_manager(&std::env::temp_dir().join("..").join("reelvox"))
             .is_err()
     );
 }
@@ -784,7 +784,7 @@ async fn image_viewer_show_follows_open_result_and_settings_locale() {
         .dispatch(
             "windows.openImageViewer",
             json!({
-                "src": "mm-media://cover/1",
+                "src": "rv-media://cover/1",
                 "title": "Cover",
                 "subtitle": "Hidden"
             }),
@@ -800,7 +800,7 @@ async fn image_viewer_show_follows_open_result_and_settings_locale() {
         .dispatch(
             "windows.openImageViewer",
             json!({
-                "src": "mm-media://cover/2",
+                "src": "rv-media://cover/2",
                 "title": "Cover",
                 "subtitle": ""
             }),
@@ -822,7 +822,7 @@ async fn image_viewer_show_follows_open_result_and_settings_locale() {
         .dispatch(
             "windows.openImageViewer",
             json!({
-                "src": "mm-media://cover/3",
+                "src": "rv-media://cover/3",
                 "title": "Cover",
                 "subtitle": "Detail",
                 "locale": "en-US"

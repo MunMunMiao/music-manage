@@ -337,7 +337,7 @@ impl Backend {
         });
         let drain_gate = Arc::clone(&gate);
         let drain_join = thread::Builder::new()
-            .name("mm-audio-drain".to_owned())
+            .name("rv-audio-drain".to_owned())
             .spawn(move || drain_loop(rt, drain_gate, callbacks))
             .expect("spawn headless drain");
         Self::new(

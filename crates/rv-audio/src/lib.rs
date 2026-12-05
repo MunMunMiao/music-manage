@@ -52,4 +52,4 @@ pub use tap::{AudioTap, AudioTapLease, AudioTapSnapshot, TAP_BLOCK_SAMPLES, TapP
 pub use rv_core::PlaybackMode;
 
 /// Crate name marker so workspace wiring can refer to this package.
-pub const CRATE_NAME: &str = "mm-audio";
+pub const CRATE_NAME: &str = "rv-audio";

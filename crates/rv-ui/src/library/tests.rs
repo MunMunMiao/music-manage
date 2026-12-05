@@ -181,7 +181,7 @@ fn label(window: &mut impl TestWindowExt, id: &str) -> String {
 
 fn track(index: i64, title: &str) -> NewTrack {
     NewTrack {
-        path: format!("/tmp/mm-table/{title}.flac"),
+        path: format!("/tmp/rv-table/{title}.flac"),
         track_key: format!("track-{index}-{title}"),
         cue_path: None,
         cue_track_no: None,
@@ -1866,7 +1866,7 @@ fn copy_path_uses_the_clicked_track_in_a_multi_selection(cx: &mut TestAppContext
         cx.read_from_clipboard()
             .and_then(|item| item.text())
             .as_deref(),
-        Some("/tmp/mm-table/Title 002.flac"),
+        Some("/tmp/rv-table/Title 002.flac"),
     );
 }
 
@@ -2028,7 +2028,7 @@ fn shell_locate_switches_worklists_clears_filters_and_narrows_the_page(cx: &mut 
             let library = state.active_worklist_id().unwrap();
             let mut untitled = track(505, "Title 505");
             untitled.title = None;
-            untitled.path = "/tmp/mm-table/deep-needle-505.flac".into();
+            untitled.path = "/tmp/rv-table/deep-needle-505.flac".into();
             state.app().repo().upsert_tracks(&[untitled]).unwrap();
             let other = state
                 .create_worklist_now(Some("Other".into()), None, cx)
@@ -3909,7 +3909,7 @@ fn cover_click_opens_the_viewer_once(cx: &mut TestAppContext) {
     assert!(viewer.use_fallback);
     assert_eq!(viewer.title, "Covered Song");
     assert_eq!(viewer.subtitle.as_deref(), Some("Cover Artist"));
-    assert_eq!(viewer.src, format!("mm-media://cover/{track_id}"));
+    assert_eq!(viewer.src, format!("rv-media://cover/{track_id}"));
 }
 
 #[gpui_kit::test]
@@ -6147,7 +6147,7 @@ fn cached_resolved_widths_skips_recompute_on_steady_renders_and_scrolls(cx: &mut
                 .map(|index| {
                     let mut item = track(index, &format!("Scroll Track {index:04}"));
                     if index % 10 == 0 {
-                        item.cue_path = Some(format!("/tmp/mm-table/disc-{index}.cue"));
+                        item.cue_path = Some(format!("/tmp/rv-table/disc-{index}.cue"));
                         item.writable = false;
                     }
                     item

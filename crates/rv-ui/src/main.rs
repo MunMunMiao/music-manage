@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-//! `music-manage` desktop process.
+//! `reelvox` desktop process.
 
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ fn main() {
             shell_hooks: Some(hooks),
             ..AppServiceConfig::new(&data_dir)
         })
-        .expect("open music-manage"),
+        .expect("open reelvox"),
     );
     let app_for_reopen = Arc::clone(&app);
     let desktop = gpui_kit::application().with_assets(gpui_kit::assets::AllAssets);

@@ -22,7 +22,7 @@ pub use app::{AppRootView, GpuiShellRuntime};
 pub use state::WorkbenchState;
 
 /// Crate name marker so the workspace member links its dependencies.
-pub const CRATE_NAME: &str = "mm-ui";
+pub const CRATE_NAME: &str = "rv-ui";
 
 /// Install the optional inspector after `gpui_kit::init` and before opening windows.
 pub fn init_devtools(_cx: &mut gpui_kit::App) {

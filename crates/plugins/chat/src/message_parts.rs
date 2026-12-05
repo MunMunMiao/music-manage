@@ -1,6 +1,6 @@
 //! Transcript parts, write-tool summaries, and the live stream reducer.
 //!
-//! Shapes follow the stored transcript and the AG-UI chunks emitted by `mm-ai`.
+//! Shapes follow the stored transcript and the AG-UI chunks emitted by `rv-ai`.
 
 mod chunks;
 mod reducer;

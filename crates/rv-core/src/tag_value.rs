@@ -1,6 +1,6 @@
 //! Which values a tag field accepts.
 //!
-//! [`TagValuePolicy::Raw`] is what every write path enforces (`mm-media` checks it again
+//! [`TagValuePolicy::Raw`] is what every write path enforces (`rv-media` checks it again
 //! before writing, so RPC and agent callers cannot bypass it). [`TagValuePolicy::Structured`]
 //! is the stricter reading the track table's typed cells (year, track and disc numbers) use
 //! before they parse the text into a number. The UI only displays these errors.

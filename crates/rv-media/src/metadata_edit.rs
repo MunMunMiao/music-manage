@@ -1204,7 +1204,7 @@ async fn apply_cue_edit(
     let patch = build_cue_patch(&plan.fields);
     let next_text = rewrite_cue_text(&decoded.text, cue_track_no, &patch).map_err(map_cue_error)?;
     let mut tmp_guard = TempFileGuard::new(Path::new(&cue_path).with_file_name(format!(
-        ".mm-edit-cue-{}-{}.cue",
+        ".rv-edit-cue-{}-{}.cue",
         std::process::id(),
         Uuid::new_v4()
     )));
@@ -1424,7 +1424,7 @@ async fn restore_file_atomically_and_verify(
     let _ = stat;
     let ext = dotted_extension(target_path);
     let mut tmp_guard = TempFileGuard::new(target_path.with_file_name(format!(
-        ".mm-edit-{}-{}{ext}",
+        ".rv-edit-{}-{}{ext}",
         std::process::id(),
         Uuid::new_v4()
     )));
@@ -1916,7 +1916,7 @@ async fn restore_cue_bytes(
         .decode(raw_base64)
         .map_err(|error| EditError::io(format!("Invalid CUE snapshot: {error}")))?;
     let mut tmp_guard = TempFileGuard::new(Path::new(cue_path).with_file_name(format!(
-        ".mm-undo-cue-{}-{}.cue",
+        ".rv-undo-cue-{}-{}.cue",
         std::process::id(),
         Uuid::new_v4()
     )));

@@ -292,7 +292,7 @@ fn general_tab_theme_locale_rtl_columns_and_roots(cx: &mut TestAppContext) {
             .read(cx)
             .app()
             .repo()
-            .upsert_library_root("/tmp/mm-settings-root")
+            .upsert_library_root("/tmp/rv-settings-root")
             .expect("root");
         boot.state.update(cx, |state, cx| state.reload_library(cx));
     });
@@ -385,7 +385,7 @@ fn general_tab_theme_locale_rtl_columns_and_roots(cx: &mut TestAppContext) {
         assert_eq!(boot.state.read(cx).library_roots().len(), 1);
     });
     let remove = label_of(cx, boot.window, "settings-remove-root-0");
-    assert_eq!(remove, "Remove /tmp/mm-settings-root");
+    assert_eq!(remove, "Remove /tmp/rv-settings-root");
     assert!(!remove.contains("library.rootRemove"));
     scroll_to_bottom(cx, &boot, "settings-content-scroll");
     click(cx, &boot, "settings-remove-root-0");
@@ -397,7 +397,7 @@ fn general_tab_theme_locale_rtl_columns_and_roots(cx: &mut TestAppContext) {
     click(cx, &boot, "settings-remove-root-0");
     assert_eq!(
         label_of(cx, boot.window, "settings-remove-root-confirm-0"),
-        format!("{} /tmp/mm-settings-root", t(Locale::EnUs, "shell.confirm"))
+        format!("{} /tmp/rv-settings-root", t(Locale::EnUs, "shell.confirm"))
     );
     scroll_to_bottom(cx, &boot, "settings-content-scroll");
     click(cx, &boot, "settings-remove-root-confirm-0");

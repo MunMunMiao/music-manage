@@ -1,6 +1,6 @@
 //! SQLite library store, schema migrations, BLAKE3 identity, repository, and settings.
 //!
-//! `mm-db` owns the connection, the migrations and the library and settings tables
+//! `rv-db` owns the connection, the migrations and the library and settings tables
 //! (`tracks`, `worklists`, `worklist_tracks`, `library_roots`, `settings`, FTS); no other crate
 //! issues SQL against them. Engine crates keep SQL for their own tables only
 //! (`docs/project-decisions.md` #28); [`shared_rows`] serves the rows they need inside their

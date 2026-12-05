@@ -1,7 +1,7 @@
 //! Monochrome Pro modal dialog host built strictly on `gpui_kit::base::Dialog`.
 //!
 //! Uses `BaseDialog` + `DialogBackdrop` + `DialogPopup` directly because
-//! `music-manage` mounts `gpui_kit::base::Root`, not `gpui_component::Root`.
+//! `reelvox` mounts `gpui_kit::base::Root`, not `gpui_component::Root`.
 
 use super::focus_scope::FocusScope;
 use super::overlay_layer::{ActiveModalToken, ModalScopeElement, OverlayLayerRegistry};

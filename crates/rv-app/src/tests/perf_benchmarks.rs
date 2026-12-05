@@ -1,5 +1,5 @@
 //! 10k-track selection-summary and RPC dispatch benchmarks, event batch coalescing
-//! tests, and end-to-end telemetry assertions for `mm-app`.
+//! tests, and end-to-end telemetry assertions for `rv-app`.
 //!
 //! The `tests::complexity` unit test guards the selection summary and the worklist
 //! service in CI with deterministic work counts. These run as unit tests (not `tests/`) so

@@ -4,10 +4,10 @@
     clippy::print_stderr,
     reason = "a command-line example: it prints the accessibility tree, timings and errors"
 )]
-//! Standalone fast scene playground for `mm-ui`.
+//! Standalone fast scene playground for `rv-ui`.
 //!
 //! Usage:
-//!   cargo run -p mm-ui --example playground --features devtools,test-support -- \
+//!   cargo run -p rv-ui --example playground --features devtools,test-support -- \
 //!     [--scene shell|settings|player-footer|track-properties|transcode|ai-chat] \
 //!     [--theme dark|light] [--locale en-US|zh-Hans|ar|...] [--size WxH] \
 //!     [--settings-tab general|playback|about|providers|skills|mcp] \
@@ -236,9 +236,9 @@ fn fatal(message: &str) -> ! {
 
 fn print_help() {
     println!(
-        "mm-ui standalone scene playground\n\n\
+        "rv-ui standalone scene playground\n\n\
          USAGE:\n  \
-           cargo run -p mm-ui --example playground --features devtools,test-support -- [OPTIONS]\n\n\
+           cargo run -p rv-ui --example playground --features devtools,test-support -- [OPTIONS]\n\n\
          OPTIONS:\n  \
            --scene <name>      Scene: shell | settings | player-footer | track-properties | transcode | ai-chat | realtime-analyzers | spectrogram | lyrics\n  \
            --settings-tab <tab> Settings: general | playback | about | providers | skills | mcp (default: providers)\n  \
@@ -1185,7 +1185,7 @@ fn mount_scene_root(
         }
         Scene::Lyrics => {
             // A real file plus a bilingual sidecar keeps the offline scene self-contained.
-            let dir = std::env::temp_dir().join("mm-playground-lyrics");
+            let dir = std::env::temp_dir().join("rv-playground-lyrics");
             std::fs::create_dir_all(&dir).expect("create lyrics fixture dir");
             let wav = dir.join("Nocturne.wav");
             write_wav(&wav);
@@ -1455,7 +1455,7 @@ fn main() {
     let started = Instant::now();
     let cli = CliArgs::parse();
 
-    let temp = std::env::temp_dir().join(format!("mm-ui-playground-{}", std::process::id()));
+    let temp = std::env::temp_dir().join(format!("rv-ui-playground-{}", std::process::id()));
     std::fs::create_dir_all(&temp).expect("create playground temp dir");
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)

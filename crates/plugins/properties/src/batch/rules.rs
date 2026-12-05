@@ -1,6 +1,6 @@
 //! Rule drafts: form parsing, inline validation and conversion to batch rules.
 //!
-//! `mm-media` owns rule semantics (ECMAScript find/replace, auto-number limits) and
+//! `rv-media` owns rule semantics (ECMAScript find/replace, auto-number limits) and
 //! evaluates them for preview and apply; this module only reports why a draft is invalid.
 
 use super::*;

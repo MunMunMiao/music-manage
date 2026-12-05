@@ -1,4 +1,4 @@
-//! Deterministic complexity guards for the `mm-db` import, rescan and library-query paths.
+//! Deterministic complexity guards for the `rv-db` import, rescan and library-query paths.
 //!
 //! Timing a workload at several sizes cannot catch an O(N²) regression on shared CI
 //! runners; `docs/project-decisions.md` #15 records a 20× spread between runs. These tests

@@ -7,7 +7,7 @@
               its own cases and fails by panicking, which Clippy's in-test exemptions cannot see; \
               without a headless renderer the module compiles away, so this cannot be an `expect`"
 )]
-//! Real offscreen GPU pixel verification suite for `mm-ui`.
+//! Real offscreen GPU pixel verification suite for `rv-ui`.
 //!
 //! Uses GPUI's native offscreen renderer (Metal on macOS, WGPU on Linux) via
 //! `HeadlessAppContext::with_platform(..., gpui_kit::platform::current_headless_renderer)`
@@ -421,7 +421,7 @@ mod rendering {
         let dark_second = Capture::take(&mut harness.cx, harness.handle, "shell-dark-2");
         assert!(
             dark_first.raw == dark_second.raw,
-            "identical mm-ui shell frames must render deterministically"
+            "identical rv-ui shell frames must render deterministically"
         );
 
         let (dark_bg_expected, title_cell_bounds) = harness

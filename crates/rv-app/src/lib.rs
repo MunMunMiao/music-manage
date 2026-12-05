@@ -38,4 +38,4 @@ pub use shell::{
 pub use transport::PlayerTransport;
 
 /// Crate name marker so the workspace member links its dependencies.
-pub const CRATE_NAME: &str = "mm-app";
+pub const CRATE_NAME: &str = "rv-app";

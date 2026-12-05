@@ -641,7 +641,7 @@ pub(crate) fn write_sidecar_lrc_atomic(
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
     let temp_path = parent.join(format!(
-        ".mm-lrc-{}-{}.lrc",
+        ".rv-lrc-{}-{}.lrc",
         std::process::id(),
         Uuid::new_v4()
     ));

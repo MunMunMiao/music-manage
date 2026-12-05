@@ -1851,7 +1851,7 @@ fn sync_secret_configured(
 async fn connect_transport(
     transport: StreamableHttpTransport,
 ) -> Result<McpConnection, TransportError> {
-    let running = rig_rmcp::client_config("music-manage", "0.1.0")
+    let running = rig_rmcp::client_config("reelvox", "0.1.0")
         .serve(transport)
         .await
         .map_err(classify_init_error)?;

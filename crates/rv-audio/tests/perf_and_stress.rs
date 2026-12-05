@@ -9,7 +9,7 @@ use rv_audio::{
 };
 use rv_taglib::{TaglibPictureInput, TaglibWriteOptions};
 
-/// The machine's `ffmpeg`, standing in for the sidecar path `mm-app` injects: `RV_FFMPEG_PATH`
+/// The machine's `ffmpeg`, standing in for the sidecar path `rv-app` injects: `RV_FFMPEG_PATH`
 /// (set by CI), then `PATH`, then the Homebrew prefixes.
 fn ffmpeg() -> PathBuf {
     std::env::var_os("RV_FFMPEG_PATH")

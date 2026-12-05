@@ -3,7 +3,7 @@
 //!
 //! Up to 64 ids are read with one `IN (…)` statement per power-of-two bucket; larger
 //! selections use a grouped `json_each` pass that stops comparing a field once it is mixed.
-//! Moved here from `mm-app` so the SQL lives with the crate that owns `tracks`
+//! Moved here from `rv-app` so the SQL lives with the crate that owns `tracks`
 //! (`docs/project-decisions.md` #28).
 
 use std::collections::BTreeMap;
@@ -550,7 +550,7 @@ impl SelectionSummaryAcc {
                 sample_track_id: self.sample_track_id,
                 preview_url: self
                     .sample_track_id
-                    .map(|id| format!("mm-media://cover/{id}")),
+                    .map(|id| format!("rv-media://cover/{id}")),
             },
             shared_fields,
         }
@@ -799,7 +799,7 @@ fn find_first_covered_track_id(
     Ok(found)
 }
 
-/// The chunked `IN (…)` summarizer `mm-db` used before the fast path moved here; kept as the
+/// The chunked `IN (…)` summarizer `rv-db` used before the fast path moved here; kept as the
 /// oracle the fast path is compared with.
 #[cfg(test)]
 mod reference {
@@ -1085,7 +1085,7 @@ mod reference {
             cover: SelectionCoverSummary {
                 kind: cover_kind,
                 sample_track_id,
-                preview_url: sample_track_id.map(|id| format!("mm-media://cover/{id}")),
+                preview_url: sample_track_id.map(|id| format!("rv-media://cover/{id}")),
             },
             shared_fields,
         })

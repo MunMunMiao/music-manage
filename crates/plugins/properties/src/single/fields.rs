@@ -107,7 +107,7 @@ pub fn write_exported_cover(source: &Path, destination: &Path) -> std::io::Resul
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let staging = parent.join(format!(".mm-cover-{}", uuid::Uuid::new_v4()));
+    let staging = parent.join(format!(".rv-cover-{}", uuid::Uuid::new_v4()));
     let mut output = std::fs::File::create_new(&staging)?;
     let result = (|| {
         output.write_all(&bytes)?;

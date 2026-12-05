@@ -305,7 +305,7 @@ impl ChatView {
         }
         self.reload_conversations(cx);
         if outcome == RunOutcome::Success {
-            // Agent tools write through mm-ai's own repository handle, which emits no
+            // Agent tools write through rv-ai's own repository handle, which emits no
             // `LibraryChanged`, so a finished run always reloads.
             self.host.services().reload_library(cx);
         }

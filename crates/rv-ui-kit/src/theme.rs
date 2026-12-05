@@ -2,7 +2,7 @@
 //!
 //! Token values come from [`rv_core::ThemeTokens`] and the `rv_core` size scales so
 //! light, dark, and system appearance share one semantic palette, and every size,
-//! spacing and type size in `mm-ui` resolves through [`metrics`]. This module is the
+//! spacing and type size in `rv-ui` resolves through [`metrics`]. This module is the
 //! only place allowed to build colours from raw channels (guardrail Rule 9).
 
 use gpui_kit::base::LayoutDirection;
@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Design-token metrics as GPUI [`Pixels`]: the `rv_core` type, line-height, spacing,
-/// control-height, icon and radius scales. Production `mm-ui` code takes every size from
+/// control-height, icon and radius scales. Production `rv-ui` code takes every size from
 /// here (or from a named `const` next to its component); Rule 9 rejects raw literals.
 pub mod metrics {
     use gpui_kit::{Pixels, px};

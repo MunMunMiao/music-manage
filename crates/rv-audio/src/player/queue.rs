@@ -9,7 +9,7 @@ use rv_core::PlaybackMode;
 
 use super::{AudioTrackSource, PlayerQueueItem, PlayerStateSnapshot, PlayerStatus};
 
-/// Looks up the playable source of a queued track. `mm-app` installs one backed by the library
+/// Looks up the playable source of a queued track. `rv-app` installs one backed by the library
 /// repository ([`AudioPlayer::set_track_resolver`](super::AudioPlayer::set_track_resolver)); the
 /// output thread calls it when the queue advances and when a moved file is looked up again.
 pub type TrackResolver =

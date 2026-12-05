@@ -260,7 +260,7 @@ fn decode_envelope_part(part: &str) -> Result<Vec<u8>, KeyringError> {
         .map_err(|_| KeyringError::keyring("Malformed AES secret envelope"))
 }
 
-pub const DEFAULT_KEYRING_SERVICE: &str = "music-manage";
+pub const DEFAULT_KEYRING_SERVICE: &str = "reelvox";
 pub const DEFAULT_KEYRING_USER: &str = "master-key";
 
 fn legacy_safe_storage_error() -> KeyringError {
@@ -624,7 +624,7 @@ impl SecretStore {
 }
 
 /// Deletes every secret of `namespace` on `conn`, for a caller that removes the secrets'
-/// owner (an MCP server) in its own transaction on the shared connection. `mm-secrets` owns
+/// owner (an MCP server) in its own transaction on the shared connection. `rv-secrets` owns
 /// `encrypted_secrets`; no other crate issues SQL against it.
 pub fn delete_namespace_on(
     conn: &rusqlite::Connection,
@@ -1126,11 +1126,11 @@ mod tests {
 
     #[test]
     fn os_keyring_cipher_construction_does_not_format_key_material() {
-        assert_eq!(DEFAULT_KEYRING_SERVICE, "music-manage");
+        assert_eq!(DEFAULT_KEYRING_SERVICE, "reelvox");
         assert_eq!(DEFAULT_KEYRING_USER, "master-key");
         let cipher = OsKeyringCipher::new();
         let debug = format!("{cipher:?}");
-        assert!(debug.contains("music-manage"));
+        assert!(debug.contains("reelvox"));
         assert!(debug.contains("master-key"));
         assert!(debug.contains("<redacted>"));
         assert!(!debug.contains("v1:aes:"));

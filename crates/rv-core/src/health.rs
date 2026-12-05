@@ -255,7 +255,7 @@ pub const GPUI_KIT_VERSION: &str = "0.11.0";
 /// `rig` version this workspace is pinned to.
 pub const RIG_VERSION: &str = "0.47.1";
 
-/// Compiler version captured while building `mm-core`.
+/// Compiler version captured while building `rv-core`.
 pub fn rustc_version() -> &'static str {
     env!("RV_RUSTC_VERSION")
 }

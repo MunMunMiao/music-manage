@@ -44,7 +44,7 @@ async fn transcode_retries_publication_when_a_target_appears_during_encoding() {
         r#"#!/bin/sh
 for output; do :; done
 dir=$(dirname "$output")
-test -f "$dir/.song.mp3.mm-reserve" || exit 1
+test -f "$dir/.song.mp3.rv-reserve" || exit 1
 printf 'late file' > "$dir/song.mp3"
 printf 'finished encode' > "$output"
 "#,
@@ -310,7 +310,7 @@ async fn transcodes_presets_collision_cancel_and_batch() {
         assert!(fs::read_dir(&dest).unwrap().all(|entry| {
             let name = entry.unwrap().file_name();
             let name = name.to_string_lossy();
-            !name.contains(".mm-tmp-") && !name.ends_with(".mm-reserve")
+            !name.contains(".rv-tmp-") && !name.ends_with(".rv-reserve")
         }));
     }
 

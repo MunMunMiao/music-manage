@@ -64,7 +64,7 @@ const MAX_RECENT_UNDO_BATCHES: usize = 12;
 #[cfg(test)]
 mod snapshot_tests;
 
-pub(crate) const CHECKPOINT_NAMESPACE: &str = "music-manage:context-compaction";
+pub(crate) const CHECKPOINT_NAMESPACE: &str = "reelvox:context-compaction";
 pub(crate) const TS_CHECKPOINT_NAMESPACE: &str = "@tanstack/ai-compaction";
 
 /// The stored portable (`@tanstack/ai-compaction`) checkpoint as a context meter reads it:
@@ -147,9 +147,9 @@ fn ts_checkpoint_key_matches_the_pinned_adapter_and_model() {
         assert_eq!(
             TsCheckpoint::strategy_key(&provider, "model-a", 400),
             if native {
-                "music-manage:compaction:v2-cjk:model-a:maxTokens=400"
+                "reelvox:compaction:v2-cjk:model-a:maxTokens=400"
             } else {
-                "music-manage:compaction:v2-cjk:maxTokens=400"
+                "reelvox:compaction:v2-cjk:maxTokens=400"
             },
             "{kind:?}/{api}"
         );
@@ -183,9 +183,9 @@ impl TsCheckpoint {
                 ProviderKind::Openai | ProviderKind::OpenaiCompatible
             ) && provider.options.get("api").and_then(Value::as_str) == Some("responses"));
         if native {
-            format!("music-manage:compaction:v2-cjk:{model}:maxTokens={budget}")
+            format!("reelvox:compaction:v2-cjk:{model}:maxTokens={budget}")
         } else {
-            format!("music-manage:compaction:v2-cjk:maxTokens={budget}")
+            format!("reelvox:compaction:v2-cjk:maxTokens={budget}")
         }
     }
 

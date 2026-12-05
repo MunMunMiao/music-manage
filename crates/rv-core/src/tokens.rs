@@ -727,7 +727,7 @@ pub const RADIUS_4XL: f32 = 26.4;
 pub const RADIUS_FULL: f32 = 9999.0;
 
 // ---------------------------------------------------------------------------
-// Type scale (px). Every `mm-ui` text size is one of these steps.
+// Type scale (px). Every `rv-ui` text size is one of these steps.
 // ---------------------------------------------------------------------------
 
 /// 10 px — micro text: badges, keycaps, counters, context-usage chip.

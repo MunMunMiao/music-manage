@@ -1,7 +1,7 @@
 //! The one definition of the library's content hashes.
 //!
-//! Track identity (`mm-db`), stored `cover_hash` columns (`mm-media` scans) and cover-cache
-//! versions (`mm-audio`) all hash with these functions, so a cover hashed during a scan matches
+//! Track identity (`rv-db`), stored `cover_hash` columns (`rv-media` scans) and cover-cache
+//! versions (`rv-audio`) all hash with these functions, so a cover hashed during a scan matches
 //! the version the cover cache serves for it. The digest is plain 32-byte BLAKE3 (no key, no
 //! derive-key context); [`cover_hash`] is its 64-character lowercase hex form.
 
@@ -47,7 +47,7 @@ fn digest_parts(parts: &[&[u8]]) -> [u8; 32] {
 mod tests {
     use super::*;
 
-    /// The vectors the hand-rolled BLAKE3 in `mm-audio` was checked against before this module
+    /// The vectors the hand-rolled BLAKE3 in `rv-audio` was checked against before this module
     /// replaced it; equal digests keep every stored `cover_hash` and cover-cache version valid.
     #[test]
     fn blake3_matches_known_vectors() {

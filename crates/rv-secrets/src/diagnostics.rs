@@ -1009,9 +1009,9 @@ mod tests {
 
     #[test]
     fn relative_logs_dir_resolves_against_current_dir() {
-        let logger = AppLogger::new("mm-secrets-relative-logs");
+        let logger = AppLogger::new("rv-secrets-relative-logs");
         assert!(logger.logs_dir().is_absolute());
-        assert!(logger.logs_dir().ends_with("mm-secrets-relative-logs"));
+        assert!(logger.logs_dir().ends_with("rv-secrets-relative-logs"));
     }
 
     #[test]

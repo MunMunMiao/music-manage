@@ -95,7 +95,7 @@ use transcript_cache::{
 
 const PAGE_SIZE: i64 = 50;
 const CONTEXT_BUDGET: i64 = 64_000;
-const CONTEXT_METER_NAMESPACE: &str = "music-manage:context-meter";
+const CONTEXT_METER_NAMESPACE: &str = "reelvox:context-meter";
 const IME_COMMIT_WINDOW: Duration = Duration::from_millis(50);
 
 /// Run error shown above the composer.

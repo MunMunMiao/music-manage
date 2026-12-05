@@ -1,9 +1,9 @@
-//! `mm-db`-owned rows that another crate reads or writes inside its own
+//! `rv-db`-owned rows that another crate reads or writes inside its own
 //! [`LibraryDatabase::with_read`](crate::LibraryDatabase::with_read) /
 //! [`with_transaction`](crate::LibraryDatabase::with_transaction) scope, so the change commits
 //! together with that crate's own tables.
 //!
-//! `mm-db` is the only crate that issues SQL against the library and settings tables
+//! `rv-db` is the only crate that issues SQL against the library and settings tables
 //! (`docs/project-decisions.md` #28). The agent keeps namespaced metadata and compaction
 //! checkpoints as `settings` rows and checks a worklist exists before scoping a conversation
 //! to it; it does both through these functions instead of its own SQL.

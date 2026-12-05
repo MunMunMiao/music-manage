@@ -63,7 +63,7 @@ impl WorkbenchState {
         }
         let src = cover_request
             .as_ref()
-            .map(|(id, _)| format!("mm-media://cover/{id}"))
+            .map(|(id, _)| format!("rv-media://cover/{id}"))
             .unwrap_or(src);
         let origin = origin
             .or_else(|| cx.active_window())

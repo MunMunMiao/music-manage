@@ -1,4 +1,4 @@
-//! The synthetic library shared by the `mm-db` wall-clock benchmarks and complexity guards.
+//! The synthetic library shared by the `rv-db` wall-clock benchmarks and complexity guards.
 
 use rv_db::NewTrack;
 use std::collections::BTreeMap;

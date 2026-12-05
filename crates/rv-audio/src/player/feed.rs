@@ -1,4 +1,4 @@
-//! Feeding voices: the per-voice `mm-audio-feed` thread that decodes into the voice's ring.
+//! Feeding voices: the per-voice `rv-audio-feed` thread that decodes into the voice's ring.
 //!
 //! The output thread builds a voice's pipeline (decoder, then conversion to the output format),
 //! prefills its ring, and hands the pipeline and the ring's producer to a [`VoiceFeeder`]. The
@@ -315,7 +315,7 @@ impl VoiceFeeder {
         let driver = match mode {
             FeedMode::Threaded => FeedDriver::Thread(
                 thread::Builder::new()
-                    .name("mm-audio-feed".to_owned())
+                    .name("rv-audio-feed".to_owned())
                     .spawn(move || state.run())
                     .ok(),
             ),

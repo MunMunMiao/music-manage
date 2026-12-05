@@ -1,6 +1,6 @@
 //! MCP auth options, URL checks, and Claude/Cursor JSON import messages.
 //!
-//! `mm-ai` owns the URL policy and the import parser; this module maps their typed errors
+//! `rv-ai` owns the URL policy and the import parser; this module maps their typed errors
 //! to catalog copy.
 
 use rv_ai::{McpImportError, UrlProblem};

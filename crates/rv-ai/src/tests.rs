@@ -3271,7 +3271,7 @@ fn portable_checkpoint_requires_the_tanstack_hash_and_strategy() {
 
     let (db, _secrets) = open_db();
     let persistence = ChatPersistence::new(db);
-    let strategy = "music-manage:compaction:v2-cjk:maxTokens=64000";
+    let strategy = "reelvox:compaction:v2-cjk:maxTokens=64000";
     assert_eq!(
         load_portable_checkpoint(&persistence, 7, strategy, std::slice::from_ref(&source)),
         Ok(None)

@@ -3,10 +3,10 @@
 //! Each thread owns one part of playback:
 //!
 //! - The caller (UI or service) holds an [`AudioPlayer`]: it sends commands and reads snapshots.
-//! - `mm-audio-output` runs the `OutputEngine` state machine (`player/engine.rs`). It opens the
+//! - `rv-audio-output` runs the `OutputEngine` state machine (`player/engine.rs`). It opens the
 //!   device, and prepares every voice off the real-time thread: decoder, DSP settings, a
 //!   prefilled ring.
-//! - `mm-audio-feed`, one per voice (`player/feed.rs`), decodes (Symphonia through `rodio`, or
+//! - `rv-audio-feed`, one per voice (`player/feed.rs`), decodes (Symphonia through `rodio`, or
 //!   the FFmpeg PCM stream), converts to the device format, and keeps the voice's lock-free ring
 //!   full.
 //! - The device callback (cpal) or the headless drain runs `RtOutput` (`player/render.rs`). It pops
@@ -250,8 +250,8 @@ pub fn is_native_rodio_format(
 pub struct AudioPlayerConfig {
     /// Drive a silent real-time clock instead of opening the default output device.
     pub headless: bool,
-    /// The `ffmpeg` sidecar for formats `rodio` cannot decode and for CUE slices. `mm-app`
-    /// resolves it once through `mm-media`. With `None` those tracks fail to load with an
+    /// The `ffmpeg` sidecar for formats `rodio` cannot decode and for CUE slices. `rv-app`
+    /// resolves it once through `rv-media`. With `None` those tracks fail to load with an
     /// "FFmpeg is unavailable" error.
     pub ffmpeg_path: Option<PathBuf>,
 }
@@ -399,7 +399,7 @@ impl AudioPlayer {
         let thread_shared = Arc::clone(&shared);
         let headless = config.headless;
         let handle = thread::Builder::new()
-            .name("mm-audio-output".to_owned())
+            .name("rv-audio-output".to_owned())
             .spawn(move || output_thread(cmd_rx, thread_shared, headless))
             .expect("spawn audio output thread");
         Self {

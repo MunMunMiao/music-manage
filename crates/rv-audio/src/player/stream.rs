@@ -73,7 +73,7 @@ pub(super) fn build_stream_source(
     workers_spawned.fetch_add(1, Ordering::Relaxed);
     workers_active.fetch_add(1, Ordering::Relaxed);
     let handle = match thread::Builder::new()
-        .name("mm-audio-decode".to_owned())
+        .name("rv-audio-decode".to_owned())
         .spawn(move || {
             struct WorkerReapGuard {
                 reaped: Arc<AtomicU64>,

@@ -360,7 +360,7 @@ pub async fn transcode_file(
         &mut suffixes,
     )?;
     let staged = TemporaryOutput(dest_dir.join(format!(
-        ".{chosen_stem}.mm-tmp-{}.{}",
+        ".{chosen_stem}.rv-tmp-{}.{}",
         Uuid::new_v4(),
         preset.extension
     )));
@@ -1058,7 +1058,7 @@ fn reserve_transcode_output(
             continue;
         }
         // Reserve a hidden sibling so scans cannot see an incomplete audio file.
-        let claim = dest_dir.join(format!(".{filename}.mm-reserve"));
+        let claim = dest_dir.join(format!(".{filename}.rv-reserve"));
         match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -1337,7 +1337,7 @@ mod tests {
     #[tokio::test]
     async fn transcode_cancellation_reaps_child_before_removing_temporary_output() {
         let dir = tempfile::tempdir().unwrap();
-        let output = dir.path().join(".song.mm-tmp-test.mp3");
+        let output = dir.path().join(".song.rv-tmp-test.mp3");
         let cancel = Arc::new(AtomicBool::new(false));
         let (task, _pid) = start_exclusive_writer_fixture(&output, &cancel).await;
         cancel.store(true, Ordering::Relaxed);
@@ -1357,7 +1357,7 @@ mod tests {
     #[tokio::test]
     async fn transcode_cancel_by_dropping_the_future_reaps_before_unlinking() {
         let dir = tempfile::tempdir().unwrap();
-        let output = dir.path().join(".song.mm-tmp-test.mp3");
+        let output = dir.path().join(".song.rv-tmp-test.mp3");
         let cancel = Arc::new(AtomicBool::new(false));
         let (task, _pid) = start_exclusive_writer_fixture(&output, &cancel).await;
         // Abort instead of raising the flag: `ReapGuard::drop` must still kill and wait for the
@@ -1381,7 +1381,7 @@ mod tests {
         let args = std::env::args_os().collect::<Vec<_>>();
         if args.len() != 5
             || args[3] != "transcoder::tests::transcode_child_fixture"
-            || !args[4].to_string_lossy().ends_with(".song.mm-tmp-test.mp3")
+            || !args[4].to_string_lossy().ends_with(".song.rv-tmp-test.mp3")
         {
             return;
         }

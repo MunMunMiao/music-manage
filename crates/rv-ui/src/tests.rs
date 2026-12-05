@@ -2500,7 +2500,7 @@ fn import_dialog_and_quit_guard_and_image_viewer(cx: &mut TestAppContext) {
     })
     .unwrap();
     let dir = tempfile::Builder::new()
-        .prefix("mm-ui-import-")
+        .prefix("rv-ui-import-")
         .tempdir()
         .unwrap();
     let file = dir.path().join("imported.wav");
@@ -2613,7 +2613,7 @@ fn image_viewer_decodes_cover_png_instead_of_src_text(cx: &mut TestAppContext) {
     cx.update(|cx| {
         state.update(cx, |state, cx| {
             state.open_image_viewer(
-                format!("mm-media://cover/{track_id}?v=coverhash"),
+                format!("rv-media://cover/{track_id}?v=coverhash"),
                 "Covered".into(),
                 None,
                 cx,
@@ -2642,7 +2642,7 @@ fn image_viewer_decodes_cover_png_instead_of_src_text(cx: &mut TestAppContext) {
             .label()
             .unwrap_or("")
             .to_owned();
-        assert!(!label.contains("mm-media://"), "{label}");
+        assert!(!label.contains("rv-media://"), "{label}");
         assert!(
             label.contains("Covered") || label.contains("Fullscreen"),
             "{label}"
@@ -2700,7 +2700,7 @@ fn image_viewer_decodes_cover_png_instead_of_src_text(cx: &mut TestAppContext) {
         cx.update(|cx| {
             state.update(cx, |state, cx| {
                 state.open_image_viewer(
-                    format!("mm-media://cover/{track_id}?v={version}"),
+                    format!("rv-media://cover/{track_id}?v={version}"),
                     "Wrong".into(),
                     None,
                     cx,
@@ -2719,7 +2719,7 @@ fn image_viewer_decodes_cover_png_instead_of_src_text(cx: &mut TestAppContext) {
         });
     }
     for version in [Some(updated_hash.as_str()), Some(&updated_hash[..16]), None] {
-        let url = format!("mm-media://cover/{track_id}");
+        let url = format!("rv-media://cover/{track_id}");
         let src = version.map_or(url.clone(), |version| format!("{url}?v={version}"));
         cx.update(|cx| {
             state.update(cx, |state, cx| {
@@ -2756,7 +2756,7 @@ fn image_viewer_decodes_cover_png_instead_of_src_text(cx: &mut TestAppContext) {
             );
             state.reload_library(cx);
             state.open_image_viewer(
-                format!("mm-media://cover/{track_id}"),
+                format!("rv-media://cover/{track_id}"),
                 "No hash".into(),
                 None,
                 cx,
@@ -5855,28 +5855,27 @@ fn binding_matches(cx: &gpui_kit::App, chord: &'static str, action: &dyn Action)
 }
 
 #[test]
-fn resolve_data_dir_with_default_and_legacy_library_db() {
-    let base = std::env::temp_dir().join(format!(
-        "mm-ui-data-dir-{}-{}",
-        std::process::id(),
-        uuid::Uuid::new_v4()
-    ));
-    let _ = std::fs::remove_dir_all(&base);
-    std::fs::create_dir_all(&base).unwrap();
-    let fresh = crate::shell_bridge::resolve_data_dir_with(None, base.clone());
-    assert_eq!(fresh, base.join("music-manage-data"));
+fn resolve_data_dir_with_default_and_env_override() {
+    use crate::shell_bridge::resolve_data_dir_with;
+
+    let dir = tempfile::Builder::new()
+        .prefix("rv-ui-data-dir-")
+        .tempdir()
+        .unwrap();
+    let base = dir.path().to_path_buf();
+    assert_eq!(resolve_data_dir_with(None, base.clone()), base);
     std::fs::write(base.join("library.db"), b"legacy").unwrap();
-    let legacy = crate::shell_bridge::resolve_data_dir_with(None, base.clone());
-    assert_eq!(legacy, base);
-    std::fs::create_dir_all(base.join("music-manage-data")).unwrap();
-    let modern = crate::shell_bridge::resolve_data_dir_with(None, base.clone());
-    assert_eq!(modern, base.join("music-manage-data"));
-    let overridden =
-        crate::shell_bridge::resolve_data_dir_with(Some("custom-data".into()), base.clone());
-    assert_eq!(overridden, std::path::PathBuf::from("custom-data"));
-    let empty = crate::shell_bridge::resolve_data_dir_with(Some(std::ffi::OsString::new()), base);
-    assert_eq!(empty, modern);
-    let _ = std::fs::remove_dir_all(modern.parent().unwrap());
+    assert_eq!(resolve_data_dir_with(None, base.clone()), base);
+    std::fs::create_dir_all(base.join(concat!("music", "-manage-data"))).unwrap();
+    assert_eq!(resolve_data_dir_with(None, base.clone()), base);
+    assert_eq!(
+        resolve_data_dir_with(Some("custom-data".into()), base.clone()),
+        std::path::PathBuf::from("custom-data")
+    );
+    assert_eq!(
+        resolve_data_dir_with(Some(std::ffi::OsString::new()), base.clone()),
+        base
+    );
 }
 
 #[gpui_kit::test]
@@ -11007,7 +11006,7 @@ fn cover_cache_downscales_large_art_bounds_entries_and_frees_viewer(cx: &mut Tes
     cx.update(|cx| {
         state.update(cx, |state, cx| {
             state.open_image_viewer(
-                format!("mm-media://cover/{track_id}?v={hash}"),
+                format!("rv-media://cover/{track_id}?v={hash}"),
                 "Large Cover".into(),
                 None,
                 cx,
@@ -12182,7 +12181,7 @@ fn large_worklist_paginates_past_500_tracks_and_selects_all_with_cmd_a(cx: &mut 
         assert_eq!(
             snapshot.tracks_page().rows.len(),
             620,
-            "UI tracks_page must paginate beyond mm-db's 500-row RPC batch cap"
+            "UI tracks_page must paginate beyond rv-db's 500-row RPC batch cap"
         );
     });
 

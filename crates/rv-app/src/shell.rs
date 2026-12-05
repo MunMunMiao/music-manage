@@ -114,7 +114,7 @@ pub(crate) fn validate_image_source(src: &str) -> Result<(), RpcErrorPayload> {
         }
         return Ok(());
     }
-    if let Some(cover) = src.strip_prefix("mm-media://cover/") {
+    if let Some(cover) = src.strip_prefix("rv-media://cover/") {
         let track_id = cover.split_once('?').map_or(cover, |(id, _)| id);
         if track_id.starts_with(|ch: char| ('1'..='9').contains(&ch))
             && track_id.bytes().all(|byte| byte.is_ascii_digit())

@@ -236,7 +236,7 @@ pub fn stream_audio_pcm(
         let (consumer, consumer_done) = oneshot::channel();
         let cancel = options.cancel.as_ref();
         let decoder = thread::Builder::new()
-            .name("mm-audio-ffmpeg".to_owned())
+            .name("rv-audio-ffmpeg".to_owned())
             .spawn_scoped(scope, move || {
                 let runtime = tokio::runtime::Builder::new_current_thread()
                     .enable_io()
@@ -336,7 +336,7 @@ async fn decoder_pipe() -> io::Result<(tokio::net::windows::named_pipe::NamedPip
 
     static NEXT_PIPE: AtomicU64 = AtomicU64::new(0);
     let id = NEXT_PIPE.fetch_add(1, Ordering::Relaxed);
-    let name = format!(r"\\.\pipe\music-manage-ffmpeg-{}-{id}", std::process::id());
+    let name = format!(r"\\.\pipe\reelvox-ffmpeg-{}-{id}", std::process::id());
     // The reader uses overlapped I/O so cancellation can drop it while descendants hold the writer.
     let reader = ServerOptions::new()
         .first_pipe_instance(true)

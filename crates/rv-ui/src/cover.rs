@@ -17,7 +17,7 @@ pub(crate) struct TrackCover {
 }
 
 pub(crate) fn cover_source(track_id: i64, cover_hash: Option<&str>) -> String {
-    let mut src = format!("mm-media://cover/{track_id}");
+    let mut src = format!("rv-media://cover/{track_id}");
     if let Some(hash) = cover_hash {
         let version = url::form_urlencoded::Serializer::new(String::new())
             .append_pair("v", hash)

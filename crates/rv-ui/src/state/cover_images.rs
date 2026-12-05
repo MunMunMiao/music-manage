@@ -9,6 +9,8 @@ use std::sync::Arc;
 
 use super::WorkbenchState;
 
+const MEDIA_SCHEME_PREFIX: &str = "rv-media://";
+
 const COVER_THUMBNAIL_MAX_EDGE: u32 = 128;
 const MAX_COVER_CACHE_ENTRIES: usize = 256;
 const MAX_THUMB_HASH_ENTRIES: usize = 256;
@@ -412,13 +414,13 @@ impl CoverCacheStore {
 
 pub(super) fn media_cover_request(src: &str) -> Option<CoverKey> {
     if !src
-        .get(..11)
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("mm-media://"))
+        .get(..MEDIA_SCHEME_PREFIX.len())
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case(MEDIA_SCHEME_PREFIX))
     {
         return None;
     }
     let url = url::Url::parse(src).ok()?;
-    if url.scheme() != "mm-media"
+    if url.scheme() != "rv-media"
         || url.host_str() != Some("cover")
         || !url.username().is_empty()
         || url.password().is_some()
@@ -992,6 +994,16 @@ mod tests {
             .write_to(&mut cursor, image::ImageFormat::Png)
             .unwrap();
         cursor.into_inner()
+    }
+
+    #[test]
+    fn media_cover_request_accepts_only_current_scheme_without_panicking() {
+        assert_eq!(
+            media_cover_request("RV-MEDIA://cover/7?v=abc"),
+            Some((7, Some("abc".to_owned())))
+        );
+        assert_eq!(media_cover_request(concat!("mm", "-media://cover/7")), None);
+        assert_eq!(media_cover_request("rv://1"), None);
     }
 
     #[test]

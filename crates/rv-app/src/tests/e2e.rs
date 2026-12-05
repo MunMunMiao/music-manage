@@ -520,10 +520,10 @@ async fn playable_rpc_advertises_browser_opus_while_native_uses_ffmpeg() {
         .dispatch("media.resolveAudio", params)
         .await
         .unwrap();
-    assert_eq!(info["directUrl"], format!("mm-media://audio/{}", track.id));
+    assert_eq!(info["directUrl"], format!("rv-media://audio/{}", track.id));
     assert_eq!(
         info["transcodeUrl"],
-        format!("mm-media://stream/{}", track.id)
+        format!("rv-media://stream/{}", track.id)
     );
     assert_eq!(info["mime"], "audio/ogg");
     assert_eq!(audio["mime"], "audio/ogg");
@@ -1059,7 +1059,7 @@ async fn library_agent_playback_and_shell_flow() {
         flac_info["directUrl"]
             .as_str()
             .unwrap()
-            .starts_with("mm-media://audio/")
+            .starts_with("rv-media://audio/")
     );
     assert_eq!(flac_info["mime"], "audio/flac");
     let alac_info = app

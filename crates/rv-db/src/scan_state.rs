@@ -1,6 +1,6 @@
 //! What a library scan compares against, and the path-spelling repair it runs first.
 //!
-//! `mm-media`'s scanner decides what changed; these reads and the repair are the SQL it used
+//! `rv-media`'s scanner decides what changed; these reads and the repair are the SQL it used
 //! to issue against `tracks`, `library_roots` and `worklist_tracks` itself
 //! (`docs/project-decisions.md` #28).
 

@@ -1,7 +1,7 @@
 //! Structured failures shared by the AI and MCP services.
 //!
 //! Codes match `electron/backend/common` callers and `RpcErrorCode`, so
-//! `mm-app` can map a [`ServiceError`] onto an [`RpcErrorPayload`] without
+//! `rv-app` can map a [`ServiceError`] onto an [`RpcErrorPayload`] without
 //! inspecting module-private types.
 
 use rv_core::{RpcErrorCode, RpcErrorPayload};

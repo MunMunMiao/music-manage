@@ -82,7 +82,7 @@ impl Plugin for PeakMeterPlugin {
     }
 }
 
-/// Test hooks for the shared `mm-ui` plugin integration tests.
+/// Test hooks for the shared `rv-ui` plugin integration tests.
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_support {
     pub use crate::state::{MeterBarStyle, MeterOrientation, PeakMeterState};

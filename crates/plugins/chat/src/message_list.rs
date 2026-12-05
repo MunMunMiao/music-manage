@@ -648,7 +648,7 @@ fn markdown(
                 };
                 Some(
                     MarkdownNode::new(
-                        "mm-code-block",
+                        "rv-code-block",
                         CodeBlockData {
                             offset: cx.offset() + code.position.as_ref()?.start.offset,
                             lang: code.lang.clone().unwrap_or_default(),
@@ -658,7 +658,7 @@ fn markdown(
                     .text(code.value.clone()),
                 )
             })
-            .block_renderer("mm-code-block", {
+            .block_renderer("rv-code-block", {
                 let entity = entity.clone();
                 let code_offsets = Arc::clone(&code_offsets_for_ext);
                 let code_blocks = Arc::clone(&code_blocks_for_ext);

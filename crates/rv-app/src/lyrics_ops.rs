@@ -1,6 +1,6 @@
 //! Lyrics engine behind narrow `AppService` methods (decision #30).
 //!
-//! The plugin never touches `mm-media` handles directly: reads, saves and the `"plugin.lyrics"`
+//! The plugin never touches `rv-media` handles directly: reads, saves and the `"plugin.lyrics"`
 //! settings row all flow through these methods.
 
 use std::future::Future;

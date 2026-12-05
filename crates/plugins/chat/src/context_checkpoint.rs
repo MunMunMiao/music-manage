@@ -1,6 +1,6 @@
 //! Which compaction strategy and portable checkpoint the context meter reads.
 //!
-//! `mm-ai` owns the checkpoint format, its TanStack source hash and the strategy key; this
+//! `rv-ai` owns the checkpoint format, its TanStack source hash and the strategy key; this
 //! module only picks the provider and model the meter describes.
 
 use rv_app::AppService;

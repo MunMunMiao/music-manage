@@ -3,7 +3,7 @@
 //!
 //! Exports a deterministic JSON snapshot (`path`, `role`, `label`, `value`,
 //! `text`, `bounds`, `visible`, `focused`, `disabled`) and geometric anti-overlap,
-//! viewport-containment, and anti-clipping assertions for `mm-ui` views.
+//! viewport-containment, and anti-clipping assertions for `rv-ui` views.
 
 use std::collections::{HashMap, HashSet};
 

@@ -378,7 +378,7 @@ impl std::fmt::Debug for AppService {
     }
 }
 
-/// Engine handles: `pub(crate)` in a production build, so callers outside `mm-app` go through
+/// Engine handles: `pub(crate)` in a production build, so callers outside `rv-app` go through
 /// `AppService`'s narrow methods; `pub` with the `test-support` feature (and in this crate's
 /// tests), so tests can seed and inspect the engines directly. `test_only` handles have no
 /// production caller and exist only in those builds.
@@ -486,7 +486,7 @@ impl AppService {
         let logger = AppLogger::new(&logs_dir);
         let cover_cache = CoverCache::new(data_dir.join("cache/covers"));
         let playback_cache = PlaybackCache::new(data_dir.join("cache/playback"));
-        // The FFmpeg sidecar is looked up once, in mm-media's documented order, and the player
+        // The FFmpeg sidecar is looked up once, in rv-media's documented order, and the player
         // keeps that path for every transcoded track.
         let audio = AudioPlayer::with_config(AudioPlayerConfig {
             headless: config.headless_audio,
@@ -986,8 +986,8 @@ impl AppService {
                     container: track.row.container.clone(),
                     codec: track.row.codec.clone(),
                     mime: Some(native.unwrap_or("audio/wav").to_owned()),
-                    direct_url: native.map(|_| format!("mm-media://audio/{}", track.row.id)),
-                    transcode_url: Some(format!("mm-media://stream/{}", track.row.id)),
+                    direct_url: native.map(|_| format!("rv-media://audio/{}", track.row.id)),
+                    transcode_url: Some(format!("rv-media://stream/{}", track.row.id)),
                     duration_ms: track.row.duration_ms,
                     cue_start_ms: track.row.cue_start_ms,
                     cue_end_ms: track.row.cue_end_ms,

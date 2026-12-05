@@ -1384,7 +1384,7 @@ fn seed_retry_checkpoints(store: &ChatPersistence, conversation_id: i64) -> (Val
         &history,
         &Message::user("Second question"),
         &compacted,
-        "music-manage:compaction:v2-cjk:maxTokens=4000".to_owned(),
+        "reelvox:compaction:v2-cjk:maxTokens=4000".to_owned(),
     )
     .unwrap();
     let native = serde_json::to_value(native).unwrap();
@@ -1536,7 +1536,7 @@ async fn failed_then_successful_retry_of_unanswered_user_commits_both_checkpoint
     assert_eq!(saved_checkpoint["sourceMessageCount"], 3);
     assert_eq!(
         saved_checkpoint["strategyKey"],
-        "music-manage:compaction:v2-cjk:maxTokens=400"
+        "reelvox:compaction:v2-cjk:maxTokens=400"
     );
     assert_eq!(saved_checkpoint["sourceHash"], portable["sourceHash"]);
     let summary = "Summary of earlier conversation:\nNew summary";
@@ -1604,7 +1604,7 @@ async fn retry_reusing_native_checkpoint_refreshes_stale_portable_checkpoint() {
         .unwrap();
     assert_eq!(
         portable["strategyKey"],
-        "music-manage:compaction:v2-cjk:maxTokens=400"
+        "reelvox:compaction:v2-cjk:maxTokens=400"
     );
     assert_eq!(portable["compactedMessages"][0]["content"], "Saved summary");
 }
@@ -1738,7 +1738,7 @@ async fn recompaction_after_portable_checkpoint_reuse_preserves_the_retained_dup
             Arc::clone(&history[2]),
             Arc::clone(&history[3]),
         ],
-        "music-manage:compaction:v2-cjk:maxTokens=400".into(),
+        "reelvox:compaction:v2-cjk:maxTokens=400".into(),
     )
     .unwrap();
     let portable = json!(portable);
@@ -1903,7 +1903,7 @@ async fn agent_applies_a_tanstack_compaction_checkpoint_only_to_its_matching_pre
             &json!({
                 "schemaVersion": 1, "sourceMessageCount": 2,
                 "sourceHash": "bd18802b138c3b4a1304d676fa3248e3692ecd3fcb44f9aed3e6749237e7a45b",
-                "strategyKey": "music-manage:compaction:v2-cjk:maxTokens=64000",
+                "strategyKey": "reelvox:compaction:v2-cjk:maxTokens=64000",
                 "compactedMessages": [{"role":"user","content":"TS checkpoint summary"}],
             }),
         )
@@ -5018,7 +5018,7 @@ async fn agent_saves_a_reusable_ts_checkpoint_when_tools_first_exceed_the_budget
             &source,
             &history,
             &Message::user("Next prompt"),
-            "music-manage:compaction:v2-cjk:maxTokens=2000",
+            "reelvox:compaction:v2-cjk:maxTokens=2000",
             convert,
         )
         .expect("saved checkpoint must match the persisted transcript");
@@ -5320,7 +5320,7 @@ async fn stream_seq_length_and_context_budget() {
     assert_eq!(portable["sourceMessageCount"], 5);
     assert_eq!(
         portable["strategyKey"],
-        "music-manage:compaction:v2-cjk:maxTokens=400"
+        "reelvox:compaction:v2-cjk:maxTokens=400"
     );
     let messages = portable["compactedMessages"].as_array().unwrap();
     assert!(messages.len() < 5);

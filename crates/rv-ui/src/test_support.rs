@@ -217,7 +217,7 @@ pub fn until(cx: &mut TestAppContext, mut ready: impl FnMut(&mut TestAppContext)
 pub fn sample_track(index: i64, title: &str) -> NewTrack {
     NewTrack {
         path: std::env::temp_dir()
-            .join("mm-ui-test")
+            .join("rv-ui-test")
             .join(format!("{title}.flac"))
             .to_string_lossy()
             .into_owned(),

@@ -72,4 +72,4 @@ mod parity_tests;
 mod tests;
 
 /// Crate name marker so the workspace member links its dependencies.
-pub const CRATE_NAME: &str = "mm-ai";
+pub const CRATE_NAME: &str = "rv-ai";

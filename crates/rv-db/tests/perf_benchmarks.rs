@@ -1,5 +1,5 @@
 //! 10,000-track SQLite performance benchmarks, EXPLAIN QUERY PLAN checks,
-//! and telemetry snapshot verification for `mm-db`.
+//! and telemetry snapshot verification for `rv-db`.
 //!
 //! The wall-clock scaling benchmarks here are ignored; `tests/complexity.rs` guards the
 //! same paths in CI with deterministic SQLite instruction counts.

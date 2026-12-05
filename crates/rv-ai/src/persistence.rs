@@ -1,6 +1,6 @@
 //! Conversation and message persistence.
 //!
-//! Rows live in the `conversations` / `messages` tables from `mm-db`.
+//! Rows live in the `conversations` / `messages` tables from `rv-db`.
 //! Message JSON follows the TanStack `ModelMessage` shape stored by
 //! `electron/backend/ai/chat-persistence.ts`.
 
@@ -379,7 +379,7 @@ impl ChatPersistence {
                 .execute([id])?;
             tx.prepare_cached(r#"DELETE FROM "conversations" WHERE "id" = ?1"#)?
                 .execute([id])?;
-            // The conversation's metadata and checkpoints are `settings` rows `mm-db` owns.
+            // The conversation's metadata and checkpoints are `settings` rows `rv-db` owns.
             shared_rows::delete_settings_matching(tx, META_PREFIX, &suffix)?;
             Ok(true)
         })?;

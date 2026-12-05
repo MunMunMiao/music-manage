@@ -354,7 +354,7 @@ async fn cover_edits(
         app,
         seen,
         "library.rootRemove",
-        json!({"path": std::env::temp_dir().join("mm-app-not-a-root")}),
+        json!({"path": std::env::temp_dir().join("rv-app-not-a-root")}),
     )
     .await;
 }
@@ -412,7 +412,7 @@ async fn cover_shell_and_ai(
         app,
         seen,
         "windows.openImageViewer",
-        json!({"src": "mm-media://cover/1", "title": "Cover"}),
+        json!({"src": "rv-media://cover/1", "title": "Cover"}),
     )
     .await;
     call(app, seen, "windows.closeImageViewer", json!({})).await;

@@ -1,6 +1,6 @@
 //! Test-only helpers.
 //!
-//! In production `mm-app` resolves the FFmpeg sidecar once, through `mm-media`, and injects the
+//! In production `rv-app` resolves the FFmpeg sidecar once, through `rv-media`, and injects the
 //! path. Tests stand in for that with the machine's `ffmpeg`: `RV_FFMPEG_PATH` (set by CI), then
 //! `PATH`, then the Homebrew prefixes.
 
