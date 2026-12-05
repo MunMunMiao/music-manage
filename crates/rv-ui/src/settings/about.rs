@@ -583,7 +583,7 @@ fn licence_rows(
     let licenses = [
         (
             "app",
-            "Music Manage · CC0 1.0",
+            "Reelvox · CC0 1.0",
             Some("settings.about.legal.own"),
             include_str!("../../../../CC0-1.0.txt"),
         ),

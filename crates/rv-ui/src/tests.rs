@@ -4163,9 +4163,9 @@ fn main_window_sets_localized_title_and_root_focus_has_role(cx: &mut TestAppCont
     let Boot { state, .. } = boot(cx);
     let window = cx.update(|cx| crate::app::GpuiShellRuntime::open_main(state.clone(), false, cx));
     for (locale, expected_title) in [
-        (Locale::EnUs, "Music Manage"),
-        (Locale::ZhHans, "音乐管理"),
-        (Locale::Ar, "إدارة الموسيقى"),
+        (Locale::EnUs, "Reelvox"),
+        (Locale::ZhHans, "Reelvox"),
+        (Locale::Ar, "Reelvox"),
     ] {
         cx.update(|cx| state.update(cx, |state, cx| state.set_locale(locale, cx)));
         render(cx, window);

@@ -956,7 +956,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Settings Dialog Scene".into(),
+                    title: "Reelvox · Settings Dialog Scene".into(),
                     subtitle,
                     body: dialog.into(),
                     padded: false,
@@ -970,7 +970,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Unified 72px Player Footer Scene".into(),
+                    title: "Reelvox · Unified 72px Player Footer Scene".into(),
                     subtitle,
                     body: footer.into(),
                     padded: true,
@@ -996,7 +996,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Track Properties Inspector Scene".into(),
+                    title: "Reelvox · Track Properties Inspector Scene".into(),
                     subtitle,
                     body: pane.into(),
                     padded: false,
@@ -1026,7 +1026,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Batch Transcode Queue Scene".into(),
+                    title: "Reelvox · Batch Transcode Queue Scene".into(),
                     subtitle,
                     body: pane.into(),
                     padded: false,
@@ -1064,7 +1064,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · AI Library Assistant Scene".into(),
+                    title: "Reelvox · AI Library Assistant Scene".into(),
                     subtitle,
                     body: pane.into(),
                     padded: false,
@@ -1133,7 +1133,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Real-Time Audio Analyzers Scene".into(),
+                    title: "Reelvox · Real-Time Audio Analyzers Scene".into(),
                     subtitle,
                     body: body.into(),
                     padded: false,
@@ -1174,7 +1174,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Offline Spectrogram Analyzer Scene".into(),
+                    title: "Reelvox · Offline Spectrogram Analyzer Scene".into(),
                     subtitle,
                     body: pane.into(),
                     padded: false,
@@ -1259,7 +1259,7 @@ fn mount_scene_root(
             (
                 cx.new(|_| SceneFrame {
                     state,
-                    title: "Music Manage · Lyrics Viewer Scene".into(),
+                    title: "Reelvox · Lyrics Viewer Scene".into(),
                     subtitle,
                     body: pane.into(),
                     padded: false,

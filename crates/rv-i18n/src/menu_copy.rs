@@ -121,15 +121,15 @@ impl ColumnLabels {
 }
 
 const ENUS: MenuCopy = MenuCopy {
-    app_name: "Music Manage",
-    about: "About Music Manage",
+    app_name: "Reelvox",
+    about: "About Reelvox",
     settings: "Settings…",
     playback_settings: "Playback Settings…",
     services: "Services",
-    hide: "Hide Music Manage",
+    hide: "Hide Reelvox",
     hide_others: "Hide Others",
     unhide: "Show All",
-    quit: "Quit Music Manage",
+    quit: "Quit Reelvox",
     file: "File",
     add_folder: "Add Folder…",
     add_files: "Add Files…",
@@ -212,15 +212,15 @@ const ENUS: MenuCopy = MenuCopy {
 };
 
 const ZHHANS: MenuCopy = MenuCopy {
-    app_name: "音乐管理",
-    about: "关于音乐管理",
+    app_name: "Reelvox",
+    about: "关于 Reelvox",
     settings: "设置…",
     playback_settings: "播放设置…",
     services: "服务",
-    hide: "隐藏音乐管理",
+    hide: "隐藏 Reelvox",
     hide_others: "隐藏其他",
     unhide: "全部显示",
-    quit: "退出音乐管理",
+    quit: "退出 Reelvox",
     file: "文件",
     add_folder: "添加文件夹…",
     add_files: "添加音频文件…",
@@ -303,15 +303,15 @@ const ZHHANS: MenuCopy = MenuCopy {
 };
 
 const ZHHANTHK: MenuCopy = MenuCopy {
-    app_name: "音樂管理",
-    about: "關於音樂管理",
+    app_name: "Reelvox",
+    about: "關於 Reelvox",
     settings: "設定…",
     playback_settings: "播放設定…",
     services: "服務",
-    hide: "隱藏音樂管理",
+    hide: "隱藏 Reelvox",
     hide_others: "隱藏其他",
     unhide: "顯示全部",
-    quit: "結束音樂管理",
+    quit: "結束 Reelvox",
     file: "檔案",
     add_folder: "加入資料夾…",
     add_files: "加入音訊檔案…",
@@ -394,15 +394,15 @@ const ZHHANTHK: MenuCopy = MenuCopy {
 };
 
 const ZHHANTTW: MenuCopy = MenuCopy {
-    app_name: "音樂管理",
-    about: "關於音樂管理",
+    app_name: "Reelvox",
+    about: "關於 Reelvox",
     settings: "設定…",
     playback_settings: "播放設定…",
     services: "服務",
-    hide: "隱藏音樂管理",
+    hide: "隱藏 Reelvox",
     hide_others: "隱藏其他",
     unhide: "全部顯示",
-    quit: "結束音樂管理",
+    quit: "結束 Reelvox",
     file: "檔案",
     add_folder: "加入資料夾…",
     add_files: "加入音訊檔案…",
@@ -485,15 +485,15 @@ const ZHHANTTW: MenuCopy = MenuCopy {
 };
 
 const JA: MenuCopy = MenuCopy {
-    app_name: "Music Manage",
-    about: "Music Manage について",
+    app_name: "Reelvox",
+    about: "Reelvox について",
     settings: "設定…",
     playback_settings: "再生設定…",
     services: "サービス",
-    hide: "Music Manage を非表示",
+    hide: "Reelvox を非表示",
     hide_others: "ほかを非表示",
     unhide: "すべてを表示",
-    quit: "Music Manage を終了",
+    quit: "Reelvox を終了",
     file: "ファイル",
     add_folder: "フォルダを追加…",
     add_files: "ファイルを追加…",
@@ -576,15 +576,15 @@ const JA: MenuCopy = MenuCopy {
 };
 
 const KO: MenuCopy = MenuCopy {
-    app_name: "Music Manage",
-    about: "Music Manage 정보",
+    app_name: "Reelvox",
+    about: "Reelvox 정보",
     settings: "설정…",
     playback_settings: "재생 설정…",
     services: "서비스",
-    hide: "Music Manage 가리기",
+    hide: "Reelvox 가리기",
     hide_others: "기타 가리기",
     unhide: "모두 보기",
-    quit: "Music Manage 종료",
+    quit: "Reelvox 종료",
     file: "파일",
     add_folder: "폴더 추가…",
     add_files: "파일 추가…",
@@ -667,15 +667,15 @@ const KO: MenuCopy = MenuCopy {
 };
 
 const AR: MenuCopy = MenuCopy {
-    app_name: "إدارة الموسيقى",
-    about: "حول إدارة الموسيقى",
+    app_name: "Reelvox",
+    about: "حول Reelvox",
     settings: "الإعدادات…",
     playback_settings: "إعدادات التشغيل…",
     services: "الخدمات",
-    hide: "إخفاء إدارة الموسيقى",
+    hide: "إخفاء Reelvox",
     hide_others: "إخفاء الباقي",
     unhide: "إظهار الكل",
-    quit: "إنهاء إدارة الموسيقى",
+    quit: "إنهاء Reelvox",
     file: "ملف",
     add_folder: "إضافة مجلد…",
     add_files: "إضافة ملفات…",
@@ -758,15 +758,15 @@ const AR: MenuCopy = MenuCopy {
 };
 
 const ES: MenuCopy = MenuCopy {
-    app_name: "Music Manage",
-    about: "Acerca de Music Manage",
+    app_name: "Reelvox",
+    about: "Acerca de Reelvox",
     settings: "Ajustes…",
     playback_settings: "Ajustes de reproducción…",
     services: "Servicios",
-    hide: "Ocultar Music Manage",
+    hide: "Ocultar Reelvox",
     hide_others: "Ocultar otros",
     unhide: "Mostrar todo",
-    quit: "Salir de Music Manage",
+    quit: "Salir de Reelvox",
     file: "Archivo",
     add_folder: "Añadir carpeta…",
     add_files: "Añadir archivos…",
@@ -849,15 +849,15 @@ const ES: MenuCopy = MenuCopy {
 };
 
 const FR: MenuCopy = MenuCopy {
-    app_name: "Music Manage",
-    about: "À propos de Music Manage",
+    app_name: "Reelvox",
+    about: "À propos de Reelvox",
     settings: "Réglages…",
     playback_settings: "Réglages de lecture…",
     services: "Services",
-    hide: "Masquer Music Manage",
+    hide: "Masquer Reelvox",
     hide_others: "Masquer les autres",
     unhide: "Tout afficher",
-    quit: "Quitter Music Manage",
+    quit: "Quitter Reelvox",
     file: "Fichier",
     add_folder: "Ajouter un dossier…",
     add_files: "Ajouter des fichiers…",
@@ -940,15 +940,15 @@ const FR: MenuCopy = MenuCopy {
 };
 
 const RU: MenuCopy = MenuCopy {
-    app_name: "Music Manage",
-    about: "О программе Music Manage",
+    app_name: "Reelvox",
+    about: "О программе Reelvox",
     settings: "Настройки…",
     playback_settings: "Настройки воспроизведения…",
     services: "Службы",
-    hide: "Скрыть Music Manage",
+    hide: "Скрыть Reelvox",
     hide_others: "Скрыть остальные",
     unhide: "Показать все",
-    quit: "Завершить Music Manage",
+    quit: "Завершить Reelvox",
     file: "Файл",
     add_folder: "Добавить папку…",
     add_files: "Добавить файлы…",

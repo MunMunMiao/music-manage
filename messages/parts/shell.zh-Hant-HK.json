@@ -1,8 +1,8 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "shell.ai.label": "AI 助手",
-  "shell.appName": "音樂管理",
-  "shell.appTitle": "音樂管理",
+  "shell.appName": "Reelvox",
+  "shell.appTitle": "Reelvox",
   "shell.close": "關閉",
   "shell.confirm": "確定",
   "shell.command.activeWorklist": "目前",

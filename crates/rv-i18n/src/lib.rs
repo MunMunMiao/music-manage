@@ -186,7 +186,9 @@ mod tests {
                 assert!(!is_rtl_locale(locale));
             }
             let copy = menu_copy(locale);
-            assert!(!copy.app_name.is_empty());
+            assert_eq!(copy.app_name, "Reelvox");
+            assert_eq!(t(locale, "shell.appName"), "Reelvox");
+            assert_eq!(t(locale, "shell.appTitle"), "Reelvox");
             assert!(!copy.about.is_empty());
             assert!(!copy.settings.is_empty());
             for column in rv_core::ALL_COLUMN_IDS {
@@ -195,8 +197,9 @@ mod tests {
                 assert_eq!(label, copy.column_labels.get(column));
             }
         }
-        assert_eq!(menu_copy(Locale::EnUs).about, "About Music Manage");
-        assert_eq!(menu_copy(Locale::ZhHans).app_name, "音乐管理");
+        assert_eq!(menu_copy(Locale::EnUs).about, "About Reelvox");
+        assert_eq!(menu_copy(Locale::ZhHans).about, "关于 Reelvox");
+        assert_eq!(menu_copy(Locale::Ar).about, "حول Reelvox");
         assert_eq!(menu_copy(Locale::ZhHans).settings, "设置…");
         assert_eq!(
             column_label(Locale::EnUs, ColumnId::AlbumArtist),
